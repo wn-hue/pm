@@ -202,3 +202,25 @@ test('malformed backups and unsafe revision syntax do not produce a partial writ
   assert.equal((await a.request('PUT', { cookie, body: { revision: null, state: tooLarge } })).status, 413);
   assert.deepEqual(await (await a.request('GET', { cookie })).json(), { revision: null, state: null });
 });
+
+test('shared board has a fixed public path, keeps personal data independent, and requires the latest revision',async()=>{
+  const {boardFixture}=require('./support/shared-board.cjs');
+  const initial=state();
+  const a=await boardFixture(initial);
+  const endpoint='/api/pm-sync?board=shared';
+  const update=(revision,value,headers={})=>a.fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({revision,state:value})});
+  const changed=state();changed.manualNotes[0].text='설비 점검';
+  assert.equal((await update(null,changed)).status,409);
+  const first=await (await a.fetch(endpoint)).json();
+  assert.deepEqual(first.state,initial);
+  assert.equal((await a.fetch(endpoint,{method:'POST'})).status,405);
+  assert.equal((await a.fetch(endpoint,{method:'DELETE'})).status,405);
+  assert.equal((await a.fetch('/api/pm-sync?board=personal')).status,401);
+  assert.equal((await a.fetch(endpoint,{headers:{'If-None-Match':first.revision}})).status,304);
+  assert.equal((await update(first.revision,changed,{Origin:'https://some-other-site.test'})).status,403);
+  assert.equal((await update(first.revision,{...initial,chemList:[]})).status,400);
+  assert.equal((await update(first.revision,changed)).status,200);
+  assert.equal((await update(first.revision,initial)).status,409);
+  assert.deepEqual((await (await a.fetch(endpoint)).json()).state,changed);
+  assert.deepEqual(a.records.get(a.personalPath).state,initial);
+});

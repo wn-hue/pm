@@ -898,19 +898,120 @@
     #pulseCardList time { font-variant-numeric:tabular-nums; }
   }
 
+  /* Shared board. Keep date selection, input and primary actions visible together. */
+  :root { --bg-base:#f4f6fa;--text-primary:#182538;--text-secondary:#59687c;--accent:#145fcb;--accent-solid:#1661d1;--border-light:#e5eaf2; }
+  @media(prefers-color-scheme:dark) {
+    :root { --bg-base:#14171d;--text-primary:#f4f6fb;--text-secondary:#b3bfd3;--accent:#96c4ff;--border-light:#353b45; }
+  }
+  body { padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(102px + env(safe-area-inset-bottom)); }
+  .container,#pmHomeLayout,.pm-workspace,.pm-notice-column { gap:12px; }
+  .board-loading #tab1,.board-loading #mobileDock { visibility:hidden; }
+  #boardBar,.board-name,#boardSync,#sharedLink { display:flex;align-items:center;gap:6px; }
+  #boardBar { justify-content:space-between;font-size:13px;color:var(--text-secondary);margin-bottom:-8px; }
+  #boardBar .ui-icon { width:16px;height:16px; }
+  #boardSync,#sharedLink,#privateLink { min-height:44px;cursor:pointer;font:inherit;color:var(--accent);background:none;border:none; }
+  #boardSync:focus-visible,.sheet-close:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
+  #boardSync.is-ready { color:var(--success); }
+  #boardSync.has-error { color:var(--danger); }
+  #privateLink { display:flex;align-items:center;justify-content:center; }
+  .header-top { gap:10px; }
+  .date-hero { display:flex;align-items:center;gap:10px; }
+  .brief-date-picker { gap:6px; }
+  #briefingDateContext { font-size:14px;margin:0; }
+  .day-switch { background:var(--bg-control);border-radius:13px; }
+  .day-switch .btn { min-width:60px;padding:7px 13px; }
+  .brief-toolbar { display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px; }
+  .home-schedule-tools { display:contents; }
+  .home-schedule-tools .btn,.chem-jump { gap:6px;min-width:0;min-height:50px;justify-content:center;align-items:center;padding:6px 3px;flex-direction:row;background:var(--bg-card);border-radius:13px;font-size:13px;color:var(--text-primary);font-weight:550; }
+  .home-schedule-tools .ui-icon { color:var(--accent);width:18px;height:18px; }
+  .chem-jump { flex-direction:column;gap:1px;line-height:1.4; }
+  .chem-jump>span:first-child::after { content:' ↓';color:var(--accent); }
+  #chemJumpStatus { font-size:11px; }
+  .paste-composer { align-items:center;padding:6px 10px 6px 15px;gap:8px; }
+  .paste-composer>.ui-icon { margin:0; }
+  #kakaoRawInput { resize:none; }
+  #clipboardButton { flex-shrink:0;min-height:44px;padding:8px 12px;background:var(--accent-light);color:var(--accent);font-size:14px;font-weight:600; }
+  #kakaoPanel { border:1px solid var(--border-light); }
+  #noticeDetails>summary .ui-icon { display:block; }
+  .notice-details,.notice-details[open],#kakaoPanel { border-radius:15px; }
+  .chem-panel { gap:4px; }
+  .chem-panel h2 { font-size:19px;letter-spacing:-.5px; }
+  .chem-section-heading .btn { font-size:14px; }
+  .chem-compact-details>summary { min-height:78px;padding:12px 97px 12px 16px; }
+  .chem-compact-details>summary::after { top:22px;right:84px; }
+  .chem-compact-head strong { font-size:18px;font-weight:650; }
+  .chem-compact-head .chem-state { padding:3px 7px;font-weight:550;border-radius:7px; }
+  .running .chem-compact-head .chem-state { background:var(--success-light); }
+  .chem-unknown .chem-compact-head .chem-state { background:var(--bg-control);color:var(--text-secondary); }
+  .chem-compact-time { gap:2px 8px;margin-top:3px; }
+  .chem-elapsed { color:var(--accent);font-size:16px;font-weight:650; }
+  .late .chem-elapsed { color:var(--danger); }
+  .chem-elapsed+time { font-size:13px;color:var(--text-secondary); }
+  .chem-compact-work { font-size:13px; }
+  .chem-quick-action { top:17px;min-width:59px;background:var(--accent-light);color:var(--accent);font-size:14px;font-weight:600; }
+  .chem-quick-action.chem-complete { background:var(--accent-solid);color:#fff; }
+  .chem-quick-action.chem-complete:hover { background:var(--accent-hover);color:#fff; }
+  .chem-edit-actions { display:flex;gap:8px; }
+  .chem-edit-actions .btn { flex:1; }
+  .sheet-close { min-height:44px;min-width:44px;padding:6px;background:none;border:0;color:var(--accent);cursor:pointer;font-size:15px; }
+  #chemWorkModal .modal-body { display:grid;gap:12px; }
+  #chemWorkInput { width:100%;min-height:48px;font-size:16px;padding:10px; }
+  #chemWorkError { color:var(--danger); }
+  #chemWorkError:empty { display:none; }
+  .mobile-dock { grid-template-columns:minmax(0,1fr) minmax(0,.9fr);align-items:center;border-radius:21px; }
+  .mobile-dock .main-nav { grid-area:1/1; }
+  .mobile-dock .nav-btn { flex-direction:column;gap:2px;min-height:52px;padding:4px;border-radius:14px; }
+  #copyBriefingButton,.dock-note-create { gap:5px;border-radius:14px;min-height:52px;padding:8px 4px;font-size:14px; }
+  .copy-date { font-size:13px; }
+  #uiToast { bottom:calc(92px + env(safe-area-inset-bottom)); }
+  @media(max-width:380px) {
+    .home-schedule-tools .ui-icon,#copyBriefingButton .ui-icon { display:none; }
+    #briefingDateLabel { font-size:25px; }
+    .date-hero { gap:6px; }
+    #briefingDateContext { font-size:12px; }
+    .day-switch .btn { min-width:52px;padding-inline:8px; }
+    .brief-toolbar { gap:5px; }
+    .chem-compact-details>summary { padding-left:12px; }
+    .chem-compact-time>.chem-relative::before { content:none; }
+    .paste-composer { padding-left:10px;gap:4px; }
+  }
+  @media(min-width:1000px) {
+    .container { gap:16px; }
+    .brief-toolbar { grid-template-columns:144px 144px 1fr;gap:10px; }
+    .chem-jump { justify-self:end;flex-direction:row;gap:12px;min-width:190px;padding-inline:16px; }
+    #chemJumpStatus { font-size:13px; }
+    .pm-workspace { gap:24px; }
+    .chem-panel { gap:10px; }
+    .chem-section-heading { min-height:56px; }
+    .chem-panel h2 { font-size:21px; }
+    .mobile-dock .nav-btn { flex-direction:row;gap:7px;font-size:14px; }
+    .chem-compact-details>summary { padding-block:15px; }
+    .chem-quick-action { top:21px; }
+  }
+
 </style>
 </head>
 <body>
 
 <div class="container">
+  <div id="boardBar" hidden>
+    <span class="board-name"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 5.5"/></svg><span id="boardScope">누구나 편집 가능</span></span>
+    <button type="button" id="boardSync" onclick="refreshDeviceSync()" aria-label="공용 기록 새로고침"><span id="boardSyncText" role="status">불러오는 중</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+    <a id="sharedLink" href="/" hidden>공용 기록으로 돌아가기</a>
+  </div>
   <header id="pmHeader">
     <div class="header-top">
       <div class="date-hero"><div class="brief-date-control"><button type="button" id="briefingDateButton" class="brief-date-picker" aria-label="브리핑 날짜 선택" onclick="openBriefingDatePicker()"><span id="briefingDateLabel"></span></button><input type="date" id="briefingDateInput" tabindex="-1" aria-hidden="true" onchange="selectBriefingDate(this.value)"></div><p id="briefingDateContext"></p></div>
-      <div id="homeScheduleTools" class="home-schedule-tools"><button class="btn btn-sub btn-sm" onclick="openModal('matrixModal')"><span class="tool-emoji" aria-hidden="true">🗓️</span>주간 매트릭스</button><button class="btn btn-sub btn-sm" onclick="openModal('pulseModal')"><span class="tool-emoji" aria-hidden="true">🧪</span>액퍼내기</button></div>
+      <div class="brief-date-group" aria-label="브리핑 날짜">
+        <div class="day-switch" aria-label="오늘 또는 내일 선택">
+            <button type="button" class="btn btn-sm" id="btnDateToday" onclick="selectQuickDay('today')">오늘</button>
+            <button type="button" class="btn btn-sub btn-sm" id="btnDateTomorrow" onclick="selectQuickDay('tomorrow')">내일</button>
+        </div>
+      </div>
     </div>
   </header>
   <p id="localSaveStatus" class="helper" role="alert" hidden></p>
-  <div id="pmSyncAlert" class="sync-attention" hidden><span id="pmSyncAlertText" role="status"></span><button type="button" class="btn" onclick="openDeviceSync()">기기 연결</button></div>
+  <div id="pmSyncAlert" class="sync-attention" hidden><span id="pmSyncAlertText" role="status"></span><button type="button" class="btn" id="syncAlertAction" onclick="openDeviceSync()">기기 연결</button></div>
 
   <div id="mobileDock" class="mobile-dock">
     <div id="pmCopyAction" class="dock-primary"><button class="btn" id="copyBriefingButton" aria-label="카톡 공지 복사" onclick="copyShareText()"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span id="copyBriefingDate" class="copy-date"></span><span id="copyBriefingLabel">공지 복사</span></button></div>
@@ -920,7 +1021,7 @@
       <span class="nav-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16m-11 4h2m2 0h2m-6 3h2"/></svg></span><span class="nav-full">PM 관리</span><span class="nav-short">PM 관리</span>
     </button>
     <button class="nav-btn" id="tabBtn4" onclick="switchTab('tab4')">
-      <span class="nav-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M16 3l5 5M9 15l1-5 8-8 5 5-8 8-5 1Z"/></svg></span><span class="nav-full">특이사항 기억하기</span><span class="nav-short">특이사항</span>
+      <span class="nav-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M16 3l5 5M9 15l1-5 8-8 5 5-8 8-5 1Z"/></svg></span><span class="nav-full">특이사항</span><span class="nav-short">특이사항</span>
     </button>
   </nav>
   </div>
@@ -928,28 +1029,23 @@
   <!-- [탭 1] 오늘 PM 브리핑 & 공유 -->
   <div id="tab1" class="tab-pane active">
     <div id="pmHomeLayout">
+      <div class="brief-toolbar">
+      <div id="homeScheduleTools" class="home-schedule-tools"><button class="btn btn-sub btn-sm" onclick="openModal('matrixModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2"/></svg>주간 일정</button><button class="btn btn-sub btn-sm" onclick="openModal('pulseModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-12zM9 15a3 3 0 0 0 3 3"/></svg>액퍼내기</button></div>
+        <button id="chemJumpButton" class="btn chem-jump" onclick="openChemManagement()"><span>화학동 현황</span><span id="chemJumpStatus"></span></button>
+      </div>
+
       <div id="remindBanner" class="remind-banner" role="status" aria-live="polite"><button id="remindBannerText" class="remind-content" onclick="openModal('pulseModal')"></button><button class="remind-close-btn" onclick="dismissRemindBanner()" aria-label="오늘 액퍼내기 알림 숨기기">✕</button></div>
 
-
-      <div class="brief-toolbar">
-          <div class="brief-date-group" aria-label="브리핑 날짜"><div class="day-switch" aria-label="오늘 또는 내일 선택">
-            <button type="button" class="btn btn-sm" id="btnDateToday" onclick="selectQuickDay('today')">오늘</button>
-            <button type="button" class="btn btn-sub btn-sm" id="btnDateTomorrow" onclick="selectQuickDay('tomorrow')">내일</button>
-            </div>
-
-          </div>
-          <button id="chemJumpButton" class="btn chem-jump" onclick="openChemManagement()"><span>화학동 보기</span><span id="chemJumpStatus"></span></button>
-      </div>
 
       <div class="pm-workspace">
         <div class="pm-notice-column">
       <details id="kakaoPanel" class="parser-box" open>
         <summary><span class="section-label"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-2M9 3h6v4H9zM12 11v6m-3-3 3 3 3-3"/></svg>카톡 공지 붙여넣기</span></summary>
         <div class="parser-content">
-          <div class="paste-composer"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-2M9 3h6v4H9zM12 11v6m-3-3 3 3 3-3"/></svg><textarea id="kakaoRawInput" rows="1" aria-label="카카오톡 PM 공지" placeholder="카톡 공지를 붙여넣으세요" onpaste="queueKakaoPaste()" oninput="handleKakaoInput(event)"></textarea></div>
+          <div class="paste-composer"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-2M9 3h6v4H9zM12 11v6m-3-3 3 3 3-3"/></svg><textarea id="kakaoRawInput" rows="1" aria-label="카카오톡 PM 공지" placeholder="카톡 공지 입력" onpaste="queueKakaoPaste()" oninput="handleKakaoInput(event)"></textarea><button type="button" class="btn" id="clipboardButton" onclick="pasteFromClipboard()">붙여넣기</button></div>
           <div id="kakaoFeedback"><p id="kakaoParseResult" class="helper" role="status" aria-live="polite" tabindex="-1"></p><div id="kakaoUndoBar" class="pm-undo" hidden><button id="kakaoUndoButton" class="btn" onclick="undoRecentPMChange()" aria-label="방금 반영한 공지 되돌리기">되돌리기</button></div></div>
           <div id="kakaoCorrections" hidden></div>
-          <button id="kakaoApplyButton" class="btn" onclick="parseAndApplyKakaoMsg()" hidden>수정 내용 반영</button>
+          <button id="kakaoApplyButton" class="btn" onclick="parseAndApplyKakaoMsg()" hidden>공지 반영</button>
         </div>
       </details>
 
@@ -961,7 +1057,7 @@
 
       <!-- 일반 화학동 7,8,9,13,14 PM 일정 현황판 -->
       <div id="chemManagement" class="card chem-panel">
-        <div class="chem-section-heading"><h2>화학동</h2><button class="btn" onclick="returnToNoticePreview()">공지 보기</button></div>
+        <div class="chem-section-heading"><h2>화학동 PM 현황</h2><button class="btn" onclick="returnToNoticePreview()">공지 보기</button></div>
         <div id="tab1ChemStatusContainer"></div>
       </div>
       </div>
@@ -978,10 +1074,11 @@
 
       <div id="manualEmptyState" class="note-empty"><p>저장한 특이사항이 없습니다.</p></div>
       <div id="manualNoteList" class="saved-notes" hidden></div>
-      <details class="schedule-tools"><summary>적용 중 일정 · 기록 정정</summary><p id="scheduleSettingsSummary" class="helper"></p><p class="helper">화학동도 카톡 공지로 갱신합니다. 직접 정정해야 할 때만 아래에서 선택하세요.</p><div class="settings-inline"><select id="manualChemLine" aria-label="정정할 화학동"><option value="화7">화7</option><option value="화8">화8</option><option value="화9">화9</option><option value="화13">화13</option><option value="화14">화14</option><option value="P1B화1">P1B화1</option></select><button class="btn btn-sub btn-sm" onclick="manualChemAction('시작')">PM 시작</button><button class="btn btn-sub btn-sm" onclick="manualChemAction('완료')">PM 완료</button><button class="btn btn-sub btn-sm" onclick="manualChemAction('time')">시간정정</button></div></details>
-      <details id="pmSyncTools" class="transfer-tools" hidden><summary>기기 연결</summary>
+      <details class="schedule-tools"><summary>화학동 기록 직접 수정</summary><p id="scheduleSettingsSummary" class="helper"></p><p class="helper">라인을 선택한 뒤 시작·완료를 기록하거나 시간을 수정하세요.</p><div class="settings-inline"><select id="manualChemLine" aria-label="정정할 화학동"><option value="화7">화7</option><option value="화8">화8</option><option value="화9">화9</option><option value="화13">화13</option><option value="화14">화14</option><option value="P1B화1">P1B화1</option></select><button class="btn btn-sub btn-sm" onclick="manualChemAction('시작')">PM 시작</button><button class="btn btn-sub btn-sm" onclick="manualChemAction('완료')">PM 완료</button><button class="btn btn-sub btn-sm" onclick="manualChemAction('time')">시간정정</button></div></details>
+      <details id="pmSyncTools" class="transfer-tools" hidden><summary id="syncHeading">기기 연결</summary>
         <div class="sync-content">
           <p id="pmSyncStatus" class="helper" role="status" aria-live="polite"></p>
+          <a id="privateLink" href="/?private=1" hidden>예전 개인 기록 보기</a>
           <button type="button" id="pmSyncFileButton" class="btn btn-sub" onclick="document.getElementById('pmSyncFile').click()" hidden>연결 파일 열기</button>
           <input type="file" id="pmSyncFile" accept=".txt,text/plain" aria-label="개인 연결 파일 선택" onchange="signInWithDeviceFile(this.files[0]);this.value=''" hidden>
           <button type="button" id="pmSyncCreateLink" class="btn btn-sub" onclick="prepareDevicePairLink()" hidden>다른 기기 연결</button>
@@ -999,7 +1096,7 @@
           <button type="button" id="pmSyncLogout" class="btn btn-sub" onclick="disconnectDeviceSync()" hidden>이 기기 연결 해제</button>
         </div>
       </details>
-      <details id="transferTools" class="transfer-tools" ontoggle="if(this.open) openTransferTools()"><summary>앱 데이터 옮기기</summary>
+      <details id="transferTools" class="transfer-tools" ontoggle="if(this.open) openTransferTools()"><summary>백업 및 복원</summary>
         <div class="transfer-content">
           <div id="transferActions" class="transfer-rows">
             <button id="transferSaveButton" class="transfer-row" onclick="saveTransferFile()"><span>백업 저장</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
@@ -1026,7 +1123,7 @@
   <div id="noteComposerModal" class="modal-overlay dismissible-sheet" onclick="if(event.target===this) closeModal('noteComposerModal')">
     <div class="modal-content note-composer" role="dialog" aria-modal="true" aria-labelledby="noteComposerTitle" onkeydown="handleTimeEditorKey(event,'noteComposerModal')">
       <div class="sheet-grip" aria-hidden="true"></div>
-      <div class="modal-header"><strong id="noteComposerTitle" tabindex="-1">특이사항 기록</strong></div>
+      <div class="modal-header"><strong id="noteComposerTitle" tabindex="-1">특이사항 기록</strong><button type="button" class="sheet-close" onclick="closeModal('noteComposerModal')">닫기</button></div>
       <div class="modal-body">
       <div id="noteDraftEntry">
       <p class="helper">날짜·라인과 함께 한 일정씩 적어주세요. 해당 날짜 공지에 포함됩니다.</p>
@@ -1065,9 +1162,9 @@
       <div class="sheet-grip" aria-hidden="true"></div>
       <div class="modal-header">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <strong id="matrixTitle" tabindex="-1" style="font-size: 16px;">🗓️ 주간 정기 PM 매트릭스</strong>
+          <strong id="matrixTitle" tabindex="-1" style="font-size: 16px;">주간 PM 일정</strong>
           <span class="badge badge-blue" id="weekRangeBadge">금주</span>
-        </div>
+        </div><button type="button" class="sheet-close" onclick="closeModal('matrixModal')">닫기</button>
       </div>
       <div class="modal-body">
         <p class="helper matrix-scroll-hint">표를 좌우로 밀어 다른 요일을 확인할 수 있습니다.</p>
@@ -1172,7 +1269,7 @@
     <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="pulseTitle" onkeydown="handleTimeEditorKey(event,'pulseModal')">
       <div class="sheet-grip" aria-hidden="true"></div>
       <div class="modal-header">
-        <h2 id="pulseTitle" tabindex="-1">액퍼내기 일정</h2>
+        <h2 id="pulseTitle" tabindex="-1">액퍼내기 일정</h2><button type="button" class="sheet-close" onclick="closeModal('pulseModal')">닫기</button>
       </div>
       <div class="modal-body">
         <p class="helper pulse-guide">예정일 한 달 전부터 상단에 알림이 표시됩니다. 일정 변경은 특이사항에 입력하세요.</p>
@@ -1199,6 +1296,19 @@
 </div>
 
 
+<div id="chemWorkModal" class="modal-overlay dismissible-sheet" onclick="if(event.target===this) closeModal('chemWorkModal')">
+  <form class="modal-content" role="dialog" aria-modal="true" aria-labelledby="chemWorkTitle" onkeydown="handleTimeEditorKey(event,'chemWorkModal')" onsubmit="event.preventDefault();saveChemWork()">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="modal-header"><strong id="chemWorkTitle">작업 수정</strong><button type="button" class="sheet-close" onclick="closeModal('chemWorkModal')">닫기</button></div>
+    <div class="modal-body">
+      <label for="chemWorkInput">공지에 표시할 작업 내용</label>
+      <input id="chemWorkInput" type="text" maxlength="250" autocomplete="off">
+      <p id="chemWorkHint" class="helper"></p>
+      <p id="chemWorkError" role="alert"></p>
+      <button type="submit" class="btn">작업 저장</button>
+    </div>
+  </form>
+</div>
 <div id="chemTimeModal" class="modal-overlay" onclick="if(event.target===this) closeModal('chemTimeModal',event)">
   <section class="modal-content time-editor" role="dialog" aria-modal="true" aria-labelledby="chemTimeTitle" onkeydown="handleTimeEditorKey(event)">
     <div class="modal-header"><strong id="chemTimeTitle" tabindex="-1">화학동 시간정정</strong><button class="btn btn-sub" onclick="closeModal('chemTimeModal',event)" aria-label="시간정정 닫기">닫기</button></div>
@@ -1218,9 +1328,13 @@
 </div>
 <div id="uiToast" role="status" aria-live="polite"></div>
 
-<script src="/pm-sync.js"></script>
+<script src="/pm-sync.js?v=shared-1"></script>
 <script>
 let initialDeviceConnection=typeof takePMConnectionToken==='function'?takePMConnectionToken(window.location,window.history):null;
+// Never join a shared board with a personal snapshot or its offline queue.
+const sharedBoard=/^https?:$/.test(window.location?.protocol)&&
+  !new URL(window.location.href).searchParams.has('private')&&initialDeviceConnection===null;
+const scopedKey=key=>sharedBoard?'shared:'+key:key;
 // PM calendars and wall-clock input always use Korean time on every device.
 // Keep the browser clock as the source of instants, including injected test clocks.
 const PM_TIME_OFFSET = 9 * 60 * 60 * 1000;
@@ -1358,22 +1472,33 @@ function cleanChemNote(note) {
   return /^(?:기본\s*)?PM$/i.test(text) ? '' : text;
 }
 
+// Progress descriptions belong to this PM only. Preserve work names and
+// scheduled maintenance such as '분석기 점검' even in a mixed Kakao row.
+function withoutChemProgress(note) {
+  const original=cleanChemNote(note);
+  const stripped=original.replace(/(?:\d{1,2}\s*차\s*)?(?:분석|액\s*이송|더미\s*투입|시편\s*확인)\s*(?:진행\s*)?(?:중(?![단지])|대기)(?:입니다|이에요|임)?[.!]?/g,' ');
+  if(stripped===original) return original;
+  return stripped.replace(/\(\s*\)|\[\s*\]/g,' ').replace(/\s+/g,' ')
+    .replace(/^[\s·/,+;:.-]+|[\s·/,+;:.-]+$/g,'').replace(/(?:\s*·\s*){2,}/g,' · ').trim();
+}
 function getChemWork(line) {
-  return cleanChemNote(line.note) || (line.id === '화7' ? '촉매cs' : '기본PM');
+  const note=line.status==='시작'&&!line.needsReview?cleanChemNote(line.note):withoutChemProgress(line.note);
+  return note || (line.id === '화7' ? '촉매cs' : '기본PM');
 }
 
 function normalizeChem(item, fallback) {
   let value = item && typeof item === 'object' ? item : {};
   if(value.needsReview===true && fallback.needsReview===false && validDateTime(fallback.lastDone)) value={...fallback,plannedDue:validDateTime(value.plannedDue)?value.plannedDue:fallback.plannedDue};
+  const note=cleanChemNote(typeof value.note === 'string' ? value.note : fallback.note);
+  const status=['시작','대기','분석'].includes(value.status)?'시작':value.status==='완료'?'완료':fallback.status;
   return {
     ...fallback, ...value, id: fallback.id,
     needsReview: typeof value.needsReview==='boolean' ? value.needsReview : validDateTime(value.lastDone) ? false : fallback.needsReview===true,
     lastDone: validDateTime(value.lastDone) ? value.lastDone : fallback.lastDone,
-    status: ['시작', '대기', '분석'].includes(value.status) ? '시작' :
-      value.status === '완료' ? '완료' : fallback.status,
+    status,
     plannedDue: validDateTime(value.plannedDue) ? value.plannedDue : null,
     backlightPmAt: validDateTime(value.backlightPmAt) ? value.backlightPmAt : null,
-    note: cleanChemNote(typeof value.note === 'string' ? value.note : fallback.note)
+    note: status==='완료'?withoutChemProgress(note):note
   };
 }
 
@@ -1467,10 +1592,10 @@ function normalizeNotes(list) {
   });
 }
 
-let chemList = recoverChemListFromAllSources();
-let pulseList = recoverPulseListFromAllSources();
-let manualNotes = normalizeNotes(recoverStored('manual_notes_master','manual_notes',[], validNotesSource));
-const recoverFlags = prefix => {const field=prefix.replace(/_([a-z])/g,(_,letter)=>letter.toUpperCase());return ensureObject(recoverStored(prefix+'_master',prefix,{},value=>validFlagsSource(field,value)));};
+let chemList = sharedBoard?ensureChemIntegrity([]):recoverChemListFromAllSources();
+let pulseList = sharedBoard?ensurePulseIntegrity([]):recoverPulseListFromAllSources();
+let manualNotes = sharedBoard?[]:normalizeNotes(recoverStored('manual_notes_master','manual_notes',[], validNotesSource));
+const recoverFlags = prefix => {if(sharedBoard) return {};const field=prefix.replace(/_([a-z])/g,(_,letter)=>letter.toUpperCase());return ensureObject(recoverStored(prefix+'_master',prefix,{},value=>validFlagsSource(field,value)));};
 let equipWorkFlags = recoverFlags('equip_work_flags');
 let elecDummyFlags = recoverFlags('elec_dummy_flags');
 let pulseProcessFlags = recoverFlags('pulse_process_flags');
@@ -1481,13 +1606,13 @@ const INLINE_CHEM_IDS = ['화13','화14'];
 // Keep one authoritative browser snapshot; legacy keys remain readable for migration.
 const STATE_FIELDS = ['chemList','pulseList','manualNotes','equipWorkFlags','elecDummyFlags','pulseProcessFlags','elecCompletedFlags','inlineDesmearFlags'];
 const MASTER_KEYS = ['chem_data_master','pulse_data_master','manual_notes_master','equip_work_flags_master','elec_dummy_flags_master','pulse_process_flags_master','elec_completed_flags_master','inline_desmear_flags_master'];
-const LOCAL_STATE_KEY = 'pm_local_state_master';
+const LOCAL_STATE_KEY = scopedKey('pm_local_state_master');
 function currentState() {
   return JSON.parse(JSON.stringify({chemList,pulseList,manualNotes,equipWorkFlags,elecDummyFlags,pulseProcessFlags,elecCompletedFlags,inlineDesmearFlags}));
 }
 let lastLocalState = currentState();
 let pmSync=null;
-const PRE_SYNC_KEY='pm_before_cloud_sync_master';
+const PRE_SYNC_KEY=scopedKey('pm_before_cloud_sync_master');
 // Only the last successful local action is reversible. A later edit retires it.
 let pendingPMUndo=null;
 function syncPMUndo() {
@@ -1565,7 +1690,10 @@ function persistLocalState(state=currentState(),{sync=true}={}) {
   }
   // Keep legacy recovery keys compatible; the snapshot remains authoritative if a mirror fails.
   if(pendingPMUndo && JSON.stringify(state)!==JSON.stringify(pendingPMUndo.after)) {pendingPMUndo=null;syncPMUndo();}
-  try {STATE_FIELDS.forEach((field,index)=>localStorage.setItem(MASTER_KEYS[index],JSON.stringify(state[field])));} catch(error) {console.warn('이전 형식 사본 저장 실패:',error);}
+  if(!sharedBoard) {
+    try {STATE_FIELDS.forEach((field,index)=>localStorage.setItem(MASTER_KEYS[index],JSON.stringify(state[field])));}
+    catch(error) {console.warn('이전 형식 사본 저장 실패:',error);}
+  }
   document.getElementById('localSaveStatus').textContent='';
   document.getElementById('localSaveStatus').hidden=true;
   if(sync) pmSync?.tellLocalSave(state);
@@ -1574,7 +1702,7 @@ function persistLocalState(state=currentState(),{sync=true}={}) {
 
 // Explicit, local file transfer between isolated Home Screen installations.
 const TRANSFER_FORMAT='pm-local-transfer',TRANSFER_VERSION=1;
-const PRE_TRANSFER_KEY='pm_before_transfer_master';
+const PRE_TRANSFER_KEY=scopedKey('pm_before_transfer_master');
 let pendingTransfer=null,transferReadVersion=0,transferBusy=false;
 function openTransferTools() {
   const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1685,6 +1813,7 @@ async function saveTransferFile(snapshot,resultId='transferResult') {
 }
 async function applyTransferFile() {
   if(!pendingTransfer||transferBusy) return;
+  if(sharedBoard&&!confirm('공용 PM 기록 전체를 이 백업으로 바꿀까요? 모든 사람이 변경된 기록을 보게 됩니다.')) return;
   setTransferBusy(true);
   const result=document.getElementById('transferResult'),pending=pendingTransfer,baseline=JSON.stringify(currentState());
   try {
@@ -1696,7 +1825,7 @@ async function applyTransferFile() {
     try {localStorage.setItem(PRE_TRANSFER_KEY,JSON.stringify(previous));}
     catch(error) {throw Error('복원 전 기록을 보관하지 못했습니다. 저장 공간을 확인해주세요. 현재 기록은 유지합니다.');}
     const incoming=archive.state.chemList.length===LEGACY_CHEM_IDS.length?{...archive.state,chemList:ensureChemIntegrity(archive.state.chemList,DEFAULT_CHEM)}:archive.state;
-    if(!persistLocalState(incoming)) throw Error('저장 공간을 확인해주세요. 현재 기록은 바꾸지 않았습니다.');
+    if(!persistLocalState(normalizeSyncedState(incoming))) throw Error('저장 공간을 확인해주세요. 현재 기록은 바꾸지 않았습니다.');
     // Restore exactly this installation's snapshot, including intentionally unknown lines.
     chemList=DEFAULT_CHEM.map(item=>({...item}));pulseList=DEFAULT_PULSE.map(item=>({...item}));
     restoreLocalState(incoming);
@@ -1726,12 +1855,12 @@ function initializeLocalData() {
     STATE_FIELDS.forEach(field=>{recovered[field]=recoverSnapshotField(field,saved[field],fallback[field]);});
     restoreLocalState(recovered);
   }
-  else {
+  else if(!sharedBoard) {
     // Recover unsent changes once, entirely inside this browser.
     const changes=ensureArray(readStored('pm_pending_changes_master'),[]).filter(change=>change && STATE_FIELDS.includes(change.field) && typeof change.key==='string');
     if(changes.length) restoreLocalState(applyLegacyChanges(currentState(),changes));
   }
-  if(persistLocalState()) {
+  if(persistLocalState(currentState(),{sync:false})&&!sharedBoard) {
     try {localStorage.removeItem('pm_pending_changes_master');} catch(error) { /* A later startup can retry cleanup. */ }
   }
 }
@@ -1745,7 +1874,37 @@ function openDeviceSync() {
   details.querySelector?.('summary')?.focus({preventScroll:true});
 }
 
+function renderSharedSync({phase,pending,canEdit}) {
+  const labels={loading:'불러오는 중',ready:'동기화 완료',pending:'저장 대기',syncing:'저장 중',
+    conflict:'수정 겹침',offline:'연결 끊김',error:'다시 시도',disabled:'연결 실패'};
+  const failed=['offline','error','disabled','signed-out'].includes(phase);
+  const conflict=phase==='conflict';
+  const message=conflict?'같은 기록을 다른 사람이 먼저 수정했어요. 최신 기록을 불러오면 이 기기의 변경은 백업으로 남습니다.':
+    failed?(pending?'이 기기에만 저장했어요. 연결되면 다시 저장합니다.':'공용 기록을 불러오지 못했어요. 연결을 확인해 주세요.'):
+    '이 주소를 열면 누구나 PM 기록을 보고 수정할 수 있어요. 변경은 자동으로 저장됩니다.';
+  const indicator=document.getElementById('boardSyncText');
+  const label=labels[phase]||'다시 시도';
+  if(indicator.textContent!==label) indicator.textContent=label;
+  document.getElementById('boardSync').className=failed||conflict?'has-error':phase==='ready'?'is-ready':'';
+  document.getElementById('pmSyncTools').hidden=false;
+  document.getElementById('syncHeading').textContent='공용 기록과 동기화';
+  document.getElementById('privateLink').hidden=false;
+  document.getElementById('pmSyncStatus').textContent=message;
+  document.getElementById('pmSyncRetry').hidden=conflict;
+  document.getElementById('pmSyncAcceptRemote').hidden=!conflict;
+  document.getElementById('pmSyncAcceptRemote').textContent='최신 공용 기록 불러오기';
+  document.getElementById('pmSyncPreviousBackup').hidden=!readStored(PRE_SYNC_KEY);
+  document.getElementById('pmSyncAlert').hidden=!failed&&!conflict;
+  document.getElementById('pmSyncAlertText').textContent=message;
+  const action=document.getElementById('syncAlertAction');
+  action.textContent=conflict?'기록 확인':'다시 시도';
+  action.onclick=conflict?openDeviceSync:refreshDeviceSync;
+  // The built-in example times must never be edited as a real shared board.
+  for(const id of ['tab1','mobileDock','tab4','pmHeader']) document.getElementById(id).inert=!canEdit;
+  document.body.classList[canEdit?'remove':'add']('board-loading');
+}
 function renderDeviceSync(status) {
+  if(sharedBoard) return renderSharedSync(status);
   const {phase,pending,connected,linked,error}=status;
   const details=document.getElementById('pmSyncTools');
   details.hidden=phase==='disabled'&&!pending&&!connected;
@@ -1785,7 +1944,7 @@ function applyDeviceSyncState(state,{reason}={}) {
     assertTransferState(state);
     const previous=currentState();
     if(JSON.stringify(state)===JSON.stringify(previous)) return true;
-    if(reason==='join'||reason==='conflict') localStorage.setItem(PRE_SYNC_KEY,JSON.stringify(previous));
+    if((reason==='join'&&!sharedBoard)||reason==='conflict') localStorage.setItem(PRE_SYNC_KEY,JSON.stringify(previous));
     if(!persistLocalState(state,{sync:false})) return false;
     restoreExactPMState(state);
     safeRenderAll();
@@ -1793,13 +1952,33 @@ function applyDeviceSyncState(state,{reason}={}) {
   } catch(error) {return false;}
 }
 
+function normalizeSyncedState(state) {
+  assertTransferState(state);
+  return {...state,chemList:ensureChemIntegrity(state.chemList),pulseList:ensurePulseIntegrity(state.pulseList),manualNotes:normalizeNotes(state.manualNotes)};
+}
 function initializeDeviceSync() {
-  if(typeof createPMSync!=='function') return;
+  document.getElementById('boardBar').hidden=false;
+  if(!sharedBoard) {
+    document.getElementById('boardScope').textContent='개인 기록';
+    document.getElementById('boardSync').hidden=true;
+    document.getElementById('sharedLink').hidden=false;
+    if(initialDeviceConnection&&window.history?.replaceState&&window.location?.search!=='?private=1')
+      window.history.replaceState(window.history.state,'','/?private=1');
+  }
+  if(typeof createPMSync!=='function') {
+    if(sharedBoard) {
+      renderSharedSync({phase:'error',canEdit:false});
+      document.getElementById('syncAlertAction').onclick=()=>window.location.reload();
+    }
+    return;
+  }
   pmSync=createPMSync({
+    shared:sharedBoard,normalize:normalizeSyncedState,
     fetch:window.fetch.bind(window),storage:localStorage,sessionStorage,
     onState:applyDeviceSyncState,onStatus:renderDeviceSync,getLocalState:currentState
   });
   pmSync.startPolling();
+  if(sharedBoard) return pmSync.initialize();
   window.addEventListener?.('hashchange',()=>{
     const token=takePMConnectionToken(window.location,window.history);
     if(token!==null) void connectDevice(token);
@@ -1955,7 +2134,7 @@ function openModal(id) {
   if(id==='chemTimeModal') el.classList?.add('chem-time-open');
   activeModalId=id;el.style.display='flex';
   if(id==='matrixModal') revealSelectedMatrixDay();
-  if(id!=='chemTimeModal') document.getElementById({matrixModal:'matrixTitle',pulseModal:'pulseTitle',noteComposerModal:'noteComposerTitle'}[id])?.focus({preventScroll:true});
+  if(id!=='chemTimeModal') document.getElementById({matrixModal:'matrixTitle',pulseModal:'pulseTitle',noteComposerModal:'noteComposerTitle',chemWorkModal:'chemWorkInput'}[id])?.focus({preventScroll:true});
 }
 function revealSelectedMatrixDay() {
   const scroll=document.getElementById('matrixScroll');
@@ -2020,7 +2199,7 @@ function endSheetSwipe(id) {
   resetSheetSwipe(id);if(dismiss) closeModal(id);
 }
 function initializeSheetDismissal() {
-  for(const id of ['matrixModal','pulseModal','noteComposerModal']) {
+  for(const id of ['matrixModal','pulseModal','noteComposerModal','chemWorkModal']) {
     const modal=document.getElementById(id);
     modal.addEventListener?.('touchstart',event=>startSheetSwipe(event,id),{passive:true});
     modal.addEventListener?.('touchmove',event=>moveSheetSwipe(event,id),{passive:false});
@@ -2108,10 +2287,11 @@ function openChemManagement() {
 const NOTICE_PREVIEW_PREF_KEY='pm_ui_notice_preview_collapsed';
 // A per-device screen preference: collapsing the preview lifts the chemistry list into the first phone screen.
 function rememberNoticePreview(open) {
-  try { if(open) localStorage.removeItem(NOTICE_PREVIEW_PREF_KEY);else localStorage.setItem(NOTICE_PREVIEW_PREF_KEY,'1'); } catch(error) { /* Preference only. */ }
+  try { localStorage.setItem(NOTICE_PREVIEW_PREF_KEY,open?'0':'1'); } catch(error) { /* Preference only. */ }
 }
 function restoreNoticePreviewPreference() {
-  try { if(localStorage.getItem(NOTICE_PREVIEW_PREF_KEY)==='1') document.getElementById('noticeDetails').open=false; } catch(error) { /* Keep default open. */ }
+  try { const saved=localStorage.getItem(NOTICE_PREVIEW_PREF_KEY);
+    document.getElementById('noticeDetails').open=saved===null?!window.matchMedia?.('(max-width:999px)').matches:saved!=='1'; } catch(error) { /* Keep default open. */ }
 }
 function returnToNoticePreview() {
   document.getElementById('noticeDetails').open=true;
@@ -2164,13 +2344,13 @@ function chemRelativeTime(at,now=new Date()) {
 }
 function chemCompactInfo(line,now=new Date()) {
   const state=chemAttention(line,now);
-  if(state==='unknown') return {state,label:'확인 필요',caption:'',at:null};
+  if(state==='unknown') return {state,label:'미등록',caption:'',at:null};
   const running=!line.needsReview&&line.status==='시작',start=new Date(line.lastDone);
-  const transfer=new Date(start.getTime()+12*3600000),target=new Date(start.getTime()+14*3600000);
   return {
     state,label:state==='late'?(running?'진행 중 · 지연':'주기 초과'):running?'진행 중':state==='warn'?'임박':'예정',
-    caption:running?(now<transfer?'액이송':'PM 목표'):'다음 PM',
-    at:running?(now<transfer?transfer:target):getChemDue(line)
+    caption:running?'시작':'다음 PM',
+    at:running?start:getChemDue(line),
+    elapsed:running?formatChemElapsed(now-start):null
   };
 }
 let chemRowSwipe=null,chemRowSwipeClick=null;
@@ -2253,9 +2433,11 @@ function renderTab1ChemStatus() {
     const info=chemCompactInfo(line,now),date=new Date(line.lastDone);
     const work=getChemWork(line);
     const compactWork=work.split(/\s*·\s*/).filter(part=>part&&part!=='기본PM').join(' · ');
-    const workLine=compactWork?`<p class="chem-compact-work">${escapeHtml(compactWork)}</p>`:'';
+    const hasCustomWork=line.note&&line.note!==cleanChemNote(DEFAULT_CHEM.find(item=>item.id===line.id).note);
+    const workLine=compactWork&&(info.state!=='unknown'||hasCustomWork)?`<p class="chem-compact-work">${escapeHtml(compactWork)}</p>`:'';
     const buildup=line.id==='화8'&&!line.needsReview&&!running&&(now-date)/3600000>48?'<p class="chem-compact-warning">⛔ 빌드업 금지</p>':'';
-    const time=info.at?`<p class="chem-compact-time"><span>${info.caption}</span><time datetime="${info.at.toISOString()}">${chemCompactTime(info.at,now)}</time><span class="chem-relative">${chemRelativeTime(info.at,now)}</span></p>`:'<p class="chem-compact-time"><span>기록 확인 필요</span></p>';
+    const time=running?`<p class="chem-compact-time"><strong class="chem-elapsed">시작 후 ${info.elapsed}</strong><time datetime="${date.toISOString()}">${chemCompactTime(date,now)} 시작</time></p>`:
+      info.at?`<p class="chem-compact-time"><span>${info.caption}</span><time datetime="${info.at.toISOString()}">${chemCompactTime(info.at,now)}</time><span class="chem-relative">${chemRelativeTime(info.at,now)}</span></p>`:'<p class="chem-compact-time"><span>기록 확인 필요</span></p>';
     const fact=(label,value)=>`<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`;
     let facts=line.needsReview?(validDateTime(line.plannedDue)?fact('PM 예정',formatDateTimeKr(getChemDue(line)))+fact('주기','완료 후 72시간'):''):fact('작업',work);
     if(!line.needsReview) {
@@ -2264,10 +2446,35 @@ function renderTab1ChemStatus() {
     }
     const detail=facts?`<dl class="chem-facts">${facts}</dl>`:'<p class="chem-detail-hint">카톡 공지를 붙여넣어 기록을 갱신해주세요.</p>';
     const undo=pendingPMUndo?.origin===line.id?`<div class="pm-undo"><span>${escapeHtml(pendingPMUndo.label)}</span><button id="chemUndo-${line.id}" class="btn" onclick="undoRecentPMChange()" aria-label="${line.id} PM ${running?'시작':'완료'} 되돌리기">되돌리기</button></div>`:'';
-    return `<article class="chem-overview compact ${info.state==='unknown'?'chem-unknown':info.state}" data-chem-id="${line.id}"><details id="chemDetail-${line.id}" class="chem-compact-details"${expandedChemIds.has(line.id)?' open':''} ontoggle="rememberChemDetail('${line.id}',this.open)"><summary id="chemSummary-${line.id}" aria-label="${line.id} 상세정보"><div class="chem-compact-head"><strong>${line.id}</strong><span class="chem-state">${info.label}</span></div>${time}${workLine}${buildup}</summary><div class="chem-expanded">${detail}<button id="chemEdit-${line.id}" class="btn btn-sub" onclick="openChemTimeEditor('${line.id}',event)" aria-label="${line.id} 시간정정">시간정정</button></div></details><button id="chemAction-${line.id}" class="btn chem-quick-action${running?' chem-complete':''}" onclick="handleChemQuickAction('${line.id}','${running?'완료':'시작'}')"${chemQuickActionLocks.has(line.id)?' disabled':''} aria-label="${line.id} PM ${running?'완료':'시작'}">${running?'완료':'시작'}</button>${undo}</article>`;
+    return `<article class="chem-overview compact ${info.state==='unknown'?'chem-unknown':info.state}" data-chem-id="${line.id}"><details id="chemDetail-${line.id}" class="chem-compact-details"${expandedChemIds.has(line.id)?' open':''} ontoggle="rememberChemDetail('${line.id}',this.open)"><summary id="chemSummary-${line.id}" aria-label="${line.id} 상세정보"><div class="chem-compact-head"><strong>${line.id}</strong><span class="chem-state">${info.label}</span></div>${time}${workLine}${buildup}</summary><div class="chem-expanded">${detail}<div class="chem-edit-actions"><button id="chemEdit-${line.id}" class="btn btn-sub" onclick="openChemTimeEditor('${line.id}',event)" aria-label="${line.id} 시간정정">시간정정</button><button type="button" class="btn btn-sub" onclick="openChemWork('${line.id}')" aria-label="${line.id} 작업 수정">작업 수정</button></div></div></details><button id="chemAction-${line.id}" class="btn chem-quick-action${running?' chem-complete':''}" onclick="handleChemQuickAction('${line.id}','${running?'완료':'시작'}')"${chemQuickActionLocks.has(line.id)?' disabled':''} aria-label="${line.id} PM ${running?'완료':'시작'}">${running?'완료':'시작'}</button>${undo}</article>`;
   }).join('');
   container.chemRenderKey=renderKey;container.innerHTML=html;
   if(focusedId) document.getElementById(focusedId)?.focus({preventScroll:true});
+}
+let workDraft=null;
+function openChemWork(id) {
+  const line=chemList.find(item=>item.id===id);
+  if(!line) return;
+  workDraft={id,baseline:JSON.stringify(line)};
+  document.getElementById('chemWorkTitle').textContent=id+' 작업 수정';
+  const input=document.getElementById('chemWorkInput');
+  input.placeholder=id==='화7'?'촉매cs':'기본PM';
+  input.value=line.note;
+  document.getElementById('chemWorkError').textContent='';
+  document.getElementById('chemWorkHint').textContent='비우면 '+input.placeholder+'으로 표시합니다. 분석 중 같은 진행 문구는 PM 완료 시 사라집니다.';
+  openModal('chemWorkModal');
+}
+function saveChemWork() {
+  if(!workDraft) return;
+  const line=chemList.find(item=>item.id===workDraft.id),error=document.getElementById('chemWorkError');
+  if(JSON.stringify(line)!==workDraft.baseline) {error.textContent='기록이 바뀌었어요. 닫고 다시 열어 확인해 주세요.';return;}
+  const before=currentState(),text=cleanChemNote(document.getElementById('chemWorkInput').value);
+  if((line.needsReview||line.status!=='시작')&&text!==withoutChemProgress(text)) {
+    error.textContent='분석 중 같은 진행 문구는 PM 시작 후에 입력해 주세요.';return;
+  }
+  line.note=text;
+  if(!savePMData()) {restoreExactPMState(before);error.textContent='작업을 저장하지 못했어요.';return;}
+  workDraft=null;safeRenderAll();closeModal('chemWorkModal');showToast(line.id+' 작업을 수정했어요.');
 }
 function manualChemAction(action) {
   const id=document.getElementById('manualChemLine').value;
@@ -2471,6 +2678,8 @@ function parseAndApplyKakaoMsg() {
         const time=kakaoClock(main);
         const isRunning=!item.needsReview&&item.status==='시작';
         const dated=row.dated||headerDate||explicit||dayOnly||relativeDay;
+        // A status-only follow-up does not reset the clock or reopen a completion.
+        if(!chemStatus.marker&&!time&&isRunning&&/분석\s*(?:진행\s*)?중/.test(main)&&!withoutChemProgress(main)) ongoing=true;
         const bareTimedWork=time&&!chemStatus.marker&&extractChemWork(main)&&!/예정|대기/.test(main);
         if(isRunning&&bareTimedWork) {
           const correctedStart=new Date(dated?date:item.lastDone);
@@ -2599,7 +2808,9 @@ function applyKakaoChemActualTime(item,date,{ongoing,sameCycle=false,replacesCom
 
 function applyKakaoRunningWork(item,{parts,append},wasRunning) {
   if(!parts.length) return false;
-  const old=append&&wasRunning?item.note.split(/\s*·\s*/).filter(Boolean):[];
+  const progressOnly=parts.every(part=>!withoutChemProgress(part)&&/분석|이송|더미|시편/.test(part));
+  const old=progressOnly?withoutChemProgress(item.note).split(/\s*·\s*/).filter(Boolean):
+    append&&wasRunning?item.note.split(/\s*·\s*/).filter(Boolean):[];
   const note=[...new Set([...old,...parts])].join(' · ');
   const value=note==='기본PM'?'':note;
   if(item.note===value) return false;
@@ -3227,14 +3438,16 @@ function addManualNote() {
   if(editingManualNote && !manualNotes.some(n=>manualNoteKey(n)===editingManualNote)) {status.textContent='원래 기록이 변경되었습니다. 목록에서 다시 선택해주세요.';return;}
   const key=manualNoteKey(note);
   if(manualNotes.some(n=>manualNoteKey(n)===key && manualNoteKey(n)!==editingManualNote)) {status.textContent='같은 일정이 이미 저장되어 있습니다.';return;}
+  const before=currentState();
   if(editingManualNote) manualNotes=manualNotes.filter(n=>manualNoteKey(n)!==editingManualNote);
   if(note.kind==='pulse-plan') manualNotes=manualNotes.filter(n=>!(n.kind==='pulse-plan'&&n.line===line));
   if(note.kind==='pm-rule') manualNotes=manualNotes.filter(n=>!(n.kind==='pm-rule'&&n.line===line&&n.date===date));
   if(note.kind==='pulse-complete') manualNotes=manualNotes.filter(n=>!(n.kind==='pulse-plan'&&n.line===line&&n.date>=date));
-  manualNotes.push(note);savePMData();
+  manualNotes.push(note);
+  if(!savePMData()) {restoreExactPMState(before);status.textContent='저장하지 못했어요. 기기 저장 공간을 확인해 주세요.';return;}
   cancelManualEdit();document.getElementById('manualContentInput').value='';document.getElementById('scheduleRawInput').value='';
   document.getElementById('scheduleParseResult').textContent='';
-  status.textContent=`${date} · ${line} 저장 완료. ${note.kind==='pm-rule'?'PM 일정과 주간 매트릭스에 적용했습니다.':/^pulse-/.test(note.kind)?'액퍼내기 일정과 해당 날짜 공지에 반영했습니다.':'해당 날짜의 공지 복사에 포함됩니다.'}`;
+  status.textContent=`${date} · ${line} 저장 완료. ${note.kind==='pm-rule'?'주간 PM 일정에 반영했어요.':/^pulse-/.test(note.kind)?'액퍼내기 일정과 해당 날짜 공지에 반영했습니다.':'해당 날짜의 공지 복사에 포함됩니다.'}`;
   manualEditorRequested=false;document.getElementById('manualNoteEditor').hidden=true;updateScheduleInput();
   closeModal('noteComposerModal');
   safeRenderAll();showToast(note.kind==='pm-rule'?'PM 요일 변경을 적용했습니다.':/^pulse-/.test(note.kind)?'액퍼내기 일정에 반영했습니다.':'특이사항을 기억했습니다. 해당 날짜 공지에 포함됩니다.');
@@ -3259,8 +3472,12 @@ function cancelManualEdit() {
 }
 function removeManualNote(index) {
   const note=manualNotes[index];if(!note) return;
+  if(sharedBoard&&!confirm(note.line+' '+note.date+' 특이사항을 공용 기록에서 삭제할까요?')) return;
+  const before=currentState();
+  manualNotes.splice(index,1);
+  if(!savePMData()) {restoreExactPMState(before);showToast('삭제하지 못했어요. 기기 저장 공간을 확인해 주세요.');return;}
   if(editingManualNote===manualNoteKey(note)) cancelManualEdit();
-  manualNotes.splice(index,1);savePMData();safeRenderAll();
+  safeRenderAll();
 }
 function viewManualNoteDate(index) {
   if(!manualNotes[index]) return;
@@ -4253,8 +4470,8 @@ function generateShareText() {
         chems.push(`${c.id} ${prefix}${timeKr}${noteText}`);
       } else if (manualChemNote) {
         chems.push(`${c.id} ${manualChemNote}`);
-      } else if (c.note && c.note.includes(`${d}일`)) {
-        chems.push(`${c.id} ${c.note}`);
+      } else if (work.includes(`${d}일`)) {
+        chems.push(`${c.id} ${work}`);
       }
     }
   });
@@ -4425,6 +4642,19 @@ function applyKakaoStartCorrection(id) {
 }
 
 let kakaoPasteTimer=null,kakaoPastePending=false;
+async function pasteFromClipboard() {
+  const input=document.getElementById('kakaoRawInput'),button=document.getElementById('clipboardButton');
+  const original=input.value;
+  button.disabled=true;
+  try {
+    const text=await navigator.clipboard.readText();
+    if(!text.trim()) {showKakaoResult('카톡에서 공지를 먼저 복사해 주세요.');return;}
+    if(input.value!==original||activePage!=='tab1') return;
+    input.value=text;parseAndApplyKakaoMsg();
+  } catch(error) {
+    input.focus();showKakaoResult('입력 칸을 길게 눌러 붙여넣거나 Ctrl+V 또는 ⌘V를 사용하세요.');
+  } finally {button.disabled=false;}
+}
 function handleKakaoInput(event) {
   clearKakaoStartCorrections();
   document.getElementById('kakaoParseResult').textContent='';
@@ -4433,6 +4663,7 @@ function handleKakaoInput(event) {
 }
 function updateKakaoDraftActions() {
   const input=document.getElementById('kakaoRawInput');
+  document.getElementById('clipboardButton').hidden=!!input.value.trim();
   document.getElementById('kakaoApplyButton').hidden=!input.value.trim();
   input.style.height='38px';
   if(input.value.trim() && input.scrollHeight) input.style.height=`${Math.min(input.scrollHeight,160)}px`;

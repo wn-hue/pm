@@ -9,10 +9,6 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(root) {
   'use strict';
 
-  const PENDING_KEY='pm_cloud_pending_v1';
-  const RECOVERY_PREFIX=PENDING_KEY+':recovery:';
-  const BASE_KEY='pm_cloud_base_v1';
-  const CONNECTION_KEY='pm_cloud_connection_v1';
   const copy=value=>value==null?value:JSON.parse(JSON.stringify(value));
   const object=value=>!!value && typeof value==='object' && !Array.isArray(value);
   function stable(value) {
@@ -20,9 +16,38 @@
     if(object(value)) return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stable(value[key])).join(',')+'}';
     return JSON.stringify(value);
   }
-  const same=(a,b)=>stable(a)===stable(b);
+  const same=(a,b)=>a===b||stable(a)===stable(b);
   const revisionValid=value=>value===null || typeof value==='string' || (Number.isSafeInteger(value)&&value>=0);
   const uid=()=>root.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+
+  // Compare each complete line with its last acknowledged version. Group notes
+  // by line so editing a plan and deleting that same plan cannot resurrect it.
+  function mergeBoard(base,local,latest) {
+    const merged=copy(latest);
+    for(const field of Object.keys(base)) {
+      if(same(local[field],base[field])) continue;
+      if(same(latest[field],base[field])) {merged[field]=copy(local[field]);continue;}
+      const key=field==='chemList'?'id':'line';
+      const entries=rows=>{
+        if(!Array.isArray(rows)) return new Map(Object.entries(rows));
+        const map=new Map();
+        for(const row of rows) {
+          const id=row[key];
+          if(!map.has(id)) map.set(id,[]);
+          map.get(id).push(row);
+        }
+        return map;
+      };
+      const before=entries(base[field]),mine=entries(local[field]),theirs=entries(latest[field]);
+      for(const id of new Set([...before.keys(),...mine.keys()])) {
+        if(same(before.get(id),mine.get(id))||same(mine.get(id),theirs.get(id))) continue;
+        if(!same(before.get(id),theirs.get(id))) return null;
+        if(mine.has(id)) theirs.set(id,mine.get(id));else theirs.delete(id);
+      }
+      merged[field]=Array.isArray(latest[field])?[...theirs.values()].flat():Object.fromEntries(theirs);
+    }
+    return merged;
+  }
 
   const ownerToken=/^[A-Za-z0-9_-]{24,128}$/;
   const pairingToken=/^p\.\d{10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/;
@@ -56,9 +81,13 @@
      snapshot. tellLocalSave is called only AFTER the app's own successful save.
      No request, timer, credential storage, or app-state mutation occurs at load. */
   function createPMSync(options={}) {
+    const shared=options.shared===true;
+    const prefix=shared?'pm_shared_':'pm_cloud_';
+    const PENDING_KEY=prefix+'pending_v1',RECOVERY_PREFIX=PENDING_KEY+':recovery:';
+    const BASE_KEY=prefix+'base_v1',CONNECTION_KEY=prefix+'connection_v1';
     const storage=options.storage || root.localStorage;
     const fetcher=options.fetch || root.fetch?.bind(root);
-    const endpoint=options.endpoint || '/api/pm-sync';
+    const endpoint=options.endpoint || (shared?'/api/pm-sync?board=shared':'/api/pm-sync');
     const onState=options.onState || (()=>true);
     const onStatus=options.onStatus || (()=>{});
     const getLocal=()=>copy(options.getLocalState?.() ?? null);
@@ -110,7 +139,7 @@
     function getStatus() {
       const all=groups();
       return {phase,connected,linked,pending:all.length>0,revision:base?.revision??null,
-        canEdit:true,error,conflictCount:all.length};
+        canEdit:!shared||!!base,error,conflictCount:all.length};
     }
     function emit(next=phase,code=null) {
       phase=next;error=code;
@@ -128,7 +157,7 @@
     }
     function storeBase(revision,state) {
       const next={version:1,revision,state:copy(state)};
-      if(!write(BASE_KEY,next)) return false;
+      if(!same(base,next)&&!same(read(BASE_KEY),next)&&!write(BASE_KEY,next)) return false;
       base=next;return true;
     }
     function savePending(state,revision=base?.revision??remote?.revision??null,blocked=false) {
@@ -171,18 +200,20 @@
       return true;
     }
     function fault(code,status=0) {const err=new Error(code);err.code=code;err.status=status;return err;}
-    async function request(method,body,version=sessionVersion) {
+    async function request(method,body,version=sessionVersion,cached=null) {
       if(!fetcher) throw fault('network');
       const controller=typeof root.AbortController==='function'?new root.AbortController():null;
       const timeout=controller&&root.setTimeout?root.setTimeout(()=>controller.abort(),options.timeoutMs||15000):null;
       let response;
       try {
         response=await fetcher(endpoint,{method,credentials:'same-origin',cache:'no-store',
+          ...(cached?.revision?{headers:{'If-None-Match':cached.revision}}:{}),
           ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),
           ...(controller?{signal:controller.signal}:{})});
       } catch(_) {if(version!==sessionVersion) throw fault('obsolete');throw fault('network');}
       finally {if(timeout!==null) root.clearTimeout?.(timeout);}
       if(version!==sessionVersion) throw fault('obsolete');
+      if(response.status===304&&cached?.revision) return cached;
       let data;
       try {data=await response.json();} catch(_) {data={};}
       if(version!==sessionVersion) throw fault('obsolete');
@@ -199,7 +230,8 @@
     function validateRemote(data) {
       if(!object(data)||!revisionValid(data.revision)||
         (data.revision===null?data.state!==null:!object(data.state))) throw fault('invalid-response');
-      return {revision:data.revision,state:copy(data.state)};
+      const state=copy(data.state);
+      return {revision:data.revision,state:state&&options.normalize?options.normalize(state):state};
     }
     function protectChangedLocal(expected,expectedVersion,revision) {
       const local=getLocal();
@@ -216,9 +248,20 @@
       return emit('ready');
     }
     async function reconcile(reason='pull',{flush=true}={}) {
-      const version=sessionVersion,startVersion=localVersion,local=getLocal();
-      const data=validateRemote(await request('GET',undefined,version));
+      const version=sessionVersion;
+      let startVersion=localVersion,local=getLocal();
+      const data=validateRemote(await request('GET',undefined,version,shared?base:null));
       connected=true;remote=data;
+      if(shared) {
+        // An edit during a background GET is already queued against its own
+        // base. Re-evaluate that queue instead of treating the edit as a clash.
+        startVersion=localVersion;local=getLocal();
+        if(data.revision===null) {
+          if(base?.revision!=null) return emit('error','missing-board');
+          if(!base&&!storeBase(null,local)) return emit('error','storage');
+          return groups().length?flushPending(reason!=='rebase'):emit('ready');
+        }
+      }
       if(data.revision===null) {
         if(protectChangedLocal(local,startVersion,null)) return getStatus();
         return emit('uninitialized'); // Never seed from startup or an offline queue.
@@ -239,9 +282,17 @@
         if(pending.length) {
           const item=pending[0];
           if(item.blocked) return emit('conflict','local-pending-differ');
-          if(!same(item.revision,data.revision)) return emit('conflict','revision-conflict');
           if(!same(local,item.state)) return emit('conflict','local-pending-differ');
-          return flush?flushPending():emit('pending');
+          if(!same(item.revision,data.revision)) {
+            if(!shared||!base||!same(item.revision,base.revision)) return emit('conflict','revision-conflict');
+            const merged=mergeBoard(base.state,local,data.state);
+            if(!merged) return emit('conflict','revision-conflict');
+            if(!apply(merged,data.revision,'merge',local,startVersion)) return emit('error',error||'local-changed');
+            if(!storeBase(data.revision,data.state)) return emit('error','storage');
+            if(!same(merged,data.state)&&!savePending(merged,data.revision)) return emit('error','storage');
+            if(!retire(other=>same(other.state,item.state)&&same(other.revision,item.revision))) return emit('error','storage');
+          }
+          return flush?flushPending(reason!=='rebase'):emit('pending');
         }
         if(!same(local,data.state)) {
           if(object(local)&&!savePending(local,data.revision,true)) return emit('error','storage');
@@ -261,20 +312,23 @@
       if(!storeBase(data.revision,data.state)) return emit('error','storage');
       return emit('ready');
     }
-    async function flushPending() {
+    async function flushPending(allowRebase=true) {
       if(!connected || !linked) return getStatus();
       let pending=groups();
       if(pending.length>1) return emit('conflict','other-tab');
-      if(!pending.length) return emit(remote?.revision===null?'uninitialized':'ready');
+      if(!pending.length) return emit(!shared&&remote?.revision===null?'uninitialized':'ready');
       const sent=pending[0];
       if(sent.blocked) return emit('conflict','local-pending-differ');
-      if(sent.revision===null) return emit(remote?.revision===null?'uninitialized':'conflict','initial-choice-required');
+      if(!shared&&sent.revision===null) return emit(remote?.revision===null?'uninitialized':'conflict','initial-choice-required');
       if(remote && !same(sent.revision,remote.revision)) return emit('conflict','revision-conflict');
       const version=sessionVersion;
       emit('syncing');
       let result;
       try {result=await request('PUT',{revision:sent.revision,state:sent.state},version);}
-      catch(err) {return handleError(err);}
+      catch(err) {
+        if(shared&&allowRebase&&err?.status===409) return reconcile('rebase');
+        return handleError(err);
+      }
       if(!revisionValid(result.revision)||result.revision===null) return emit('error','invalid-response');
       remote={revision:result.revision,state:copy(sent.state)};
       if(!storeBase(result.revision,sent.state)) return emit('error','storage');
@@ -297,15 +351,15 @@
       if(!previous&&!records().length&&base&&same(state,base.state)) return Promise.resolve(getStatus());
       if(!savePending(state,previous?.revision??base?.revision??remote?.revision??null)) return Promise.resolve(emit('error','storage'));
       if(groups().length>1 || phase==='conflict') return Promise.resolve(emit('conflict','other-tab'));
-      if(!connected) return Promise.resolve(emit(phase==='disabled'?'disabled':'signed-out',error));
+      if(!connected) return Promise.resolve(emit(shared?'offline':phase==='disabled'?'disabled':'signed-out',error));
       emit('pending');return enqueue(flushPending);
     }
     function initialize(connectionToken=null) {
       const marker=read(CONNECTION_KEY),saved=read(BASE_KEY);
-      linked=marker?.version===1&&marker.enabled===true;
+      linked=shared||marker?.version===1&&marker.enabled===true;
       if(saved?.version===1&&revisionValid(saved.revision)&&object(saved.state)) base=saved;
-      if(connectionToken) return login(connectionToken);
-      if(marker?.version===1&&marker.enabled===false) return Promise.resolve(emit('signed-out'));
+      if(!shared&&connectionToken) return login(connectionToken);
+      if(!shared&&marker?.version===1&&marker.enabled===false) return Promise.resolve(emit('signed-out'));
       emit('loading');return enqueue(async()=>{
         try {return await reconcile('join');} catch(err) {return handleError(err);}
       });
@@ -398,10 +452,10 @@
       }
       if(event?.key===BASE_KEY || event?.key===CONNECTION_KEY) wake();
     }
-    function startPolling(intervalMs=90000) {
+    function startPolling(intervalMs=shared?10000:90000) {
       if(stopped) return;
       if(timer!==null) root.clearInterval?.(timer);
-      timer=root.setInterval?.(wake,Math.max(60000,intervalMs))??null;
+      timer=root.setInterval?.(wake,Math.max(shared?5000:60000,intervalMs))??null;
       if(!listening) {
         root.addEventListener?.('focus',wake);root.addEventListener?.('online',wake);
         root.addEventListener?.('storage',storageChanged);root.document?.addEventListener?.('visibilitychange',wake);

@@ -1375,15 +1375,15 @@ test('PM home restores direct chemistry controls with timing details while speci
   assert.match(home,/12시간 액이송/);assert.match(home,/14시간 PM 목표/);assert.match(home,/직전 완료/);
 });
 
-test('compact chemistry shows the next actionable milestone at the 12 and 14 hour boundaries without auto-completing',()=>{
+test('compact chemistry counts from the start across 12 and 14 hours without auto-completing',()=>{
   const a=app({now:'2026-10-28T09:00:00+09:00'});
   const start={id:'화7',status:'시작',lastDone:'2026-10-28T02:00:00+09:00'};
   a.context.compactLine=start;
-  assert.equal(a.run('chemCompactInfo(compactLine).caption'),'액이송');
-  assert.equal(a.run('chemCompactTime(chemCompactInfo(compactLine).at)'),'오늘 14:00');
+  assert.equal(a.run('chemCompactInfo(compactLine).caption'),'시작');
+  assert.equal(a.run('chemCompactTime(chemCompactInfo(compactLine).at)'),'오늘 02:00');
   a.setNow('2026-10-28T14:00:00+09:00');
-  assert.equal(a.run('chemCompactInfo(compactLine).caption'),'PM 목표');
-  assert.equal(a.run('chemCompactTime(chemCompactInfo(compactLine).at)'),'오늘 16:00');
+  assert.equal(a.run('chemCompactInfo(compactLine).elapsed'),'12시간');
+  assert.equal(a.run('chemCompactTime(chemCompactInfo(compactLine).at)'),'오늘 02:00');
   assert.equal(a.run('chemCompactInfo(compactLine).state'),'running');
   a.setNow('2026-10-28T16:00:00+09:00');
   assert.equal(a.run('chemCompactInfo(compactLine).state'),'late');assert.equal(start.status,'시작');
@@ -1454,9 +1454,10 @@ test('compact chemistry keeps expanded details during refresh and exposes buildu
   a.run("chemList[0].lastDone='2026-10-28T02:00:30+09:00'");
   a.setNow('2026-10-28T14:00:29+09:00');a.run('renderTab1ChemStatus()');
   const firstSummary=()=>container.innerHTML.match(/<summary[^>]*aria-label="화7 상세정보"[^>]*>([\s\S]*?)<\/summary>/)[1];
-  assert.match(firstSummary(),/<span>액이송<\/span>/);
+  assert.match(firstSummary(),/시작 후 11시간 59분/);
   a.setNow('2026-10-28T14:00:30+09:00');a.run('renderTab1ChemStatus()');
-  assert.match(firstSummary(),/<span>PM 목표<\/span>/);
+  assert.match(firstSummary(),/시작 후 12시간/);
+  assert.doesNotMatch(firstSummary(),/PM 목표|지남|액이송/);
 });
 
 test('pulse reminder starts one calendar month ahead including month-end clamping',()=>{
@@ -1643,7 +1644,7 @@ test('two connected installations use the same PM records through the real app s
     };
   }
   const firstLocation=new URL(origin+'/#connect='+accessCode);
-  const firstHistory={replaceState(_state,_title,path){assert.equal(path,'/');firstLocation.hash='';}};
+  const firstHistory={replaceState(_state,_title,path){assert.ok(['/', '/?private=1'].includes(path));firstLocation.href=origin+path;}};
   const first=app({syncFetch:deviceFetch(),syncLocation:firstLocation,syncHistory:firstHistory});
   await first.ready;
   assert.equal(firstLocation.hash,'','the private token is removed from the browser URL');
@@ -1653,7 +1654,7 @@ test('two connected installations use the same PM records through the real app s
   await first.run('prepareDevicePairLink()');
   const pairingLink=first.nodes.get('pmSyncPairLink').value;
   assert.match(pairingLink,/^https:\/\/pm-fixture\.example\/#connect=p\./);
-  const second=app({stored:{},syncFetch:deviceFetch(),syncLocation:new URL(origin)});
+  const second=app({stored:{},syncFetch:deviceFetch(),syncLocation:new URL(origin+'/?private=1')});
   await second.ready;
   second.context.testPairingFile={size:pairingLink.length,text:async()=>pairingLink+'\n'};
   await second.run('signInWithDeviceFile(testPairingFile)');
@@ -2445,7 +2446,7 @@ test('chemistry rows show how far away the key time is and elapsed time reads in
   assert.equal(a.run('formatChemElapsed(25*60000)'),'25분');
   a.run("chemList[0]={id:'화7',status:'시작',lastDone:'2026-10-28T05:30:00+09:00',note:''};rememberChemDetail('화7',true);renderTab1ChemStatus()");
   const html=a.nodes.get('tab1ChemStatusContainer').innerHTML;
-  assert.match(html,/<span class="chem-relative">8시간 후<\/span>/);
+  assert.match(html,/시작 후 3시간 30분/);
   assert.match(html,/<dt>경과 시간<\/dt><dd>3시간 30분<\/dd>/);
 });
 
@@ -2459,6 +2460,98 @@ test('a collapsed notice preview stays collapsed on reopen while paste still sho
   assert.equal(b.nodes.get('noticeDetails').open,true);
   assert.equal(b.storage.get('pm_ui_notice_preview_collapsed'),'1');
   b.run('rememberNoticePreview(true)');
-  assert.equal(b.storage.has('pm_ui_notice_preview_collapsed'),false);
+  assert.equal(b.storage.get('pm_ui_notice_preview_collapsed'),'0');
   assert.equal(app({stored:{...Object.fromEntries(b.storage)}}).nodes.get('noticeDetails').open,true);
+});
+
+test('a full notice retains analysis only while running, with work, undo, reload and next notice intact',async()=>{
+  const a=app({now:'2026-12-13T19:30:00+09:00',stored:{}});
+  a.parse('동도금 12월 13일 PM일정\n\n-화7 3시 PM 진행중 · 촉매 건욕 · (1차 분석중)\n-P1B디화1 12시 PM 중 2차분석중\n화9 5시 PM 중 분석기 점검\n이상입니다.');
+  const output=()=>a.nodes.get('shareTextOutput').value;
+  assert.match(output(),/1차 분석중/);assert.match(output(),/2차분석중/);
+  assert.match(a.nodes.get('tab1ChemStatusContainer').innerHTML,/시작 후 16시간 30분/);
+  a.run("completeChemPM('화7')");
+  assert.equal(a.run('chemList[0].note'),'촉매 건욕');assert.doesNotMatch(output(),/1차/);
+  assert.match(output(),/2차분석중/);
+  a.run('undoRecentPMChange()');assert.match(output(),/1차 분석중/);
+  a.parse('화7 18시 PM 종료\nP1B화1 19시 PM 완료');
+  const b=app({stored:Object.fromEntries(a.storage),now:'2026-12-16T10:00:00+09:00'});
+  assert.equal(b.run('chemList[0].note'),'촉매 건욕');assert.equal(b.run('chemList[5].note'),'');
+  let copied;b.context.navigator.clipboard.writeText=async text=>{copied=text;};
+  await b.run('copyShareText()');
+  assert.match(copied,/화7 18시 촉매 건욕/);assert.doesNotMatch(copied,/분석\s*중/);
+  assert.doesNotMatch(b.nodes.get('tab1ChemStatusContainer').innerHTML,/분석\s*중/);
+  assert.equal(b.run("withoutChemProgress('분석기 점검 · 촉매 건욕 · 1차 분석 중')"),'분석기 점검 · 촉매 건욕');
+});
+
+test('status-only followups keep the real work and start, never re-opening a completed line',()=>{
+  const a=app({stored:{},now:'2026-12-13T19:30:00+09:00'});
+  a.parse('화13 11시 PM 중 전체건욕');
+  const time=a.run('chemList[3].lastDone');
+  a.parse('화13 1차 분석중');a.parse('화13 2차분석중');
+  assert.equal(a.run('chemList[3].note'),'전체건욕 · 2차분석중');
+  assert.equal(a.run('chemList[3].lastDone'),time);
+  a.run("completeChemPM('화13')");a.parse('화13 1차분석중');
+  assert.equal(a.run('chemList[3].status'),'완료');
+  assert.equal(a.run('chemList[3].note'),'전체건욕');
+  const stored=a.data('currentState()');stored.chemList[3].note='전체건욕 (1차 분석중)';
+  const b=app({stored:{pm_local_state_master:JSON.stringify(stored)}});
+  assert.equal(b.run('chemList[3].note'),'전체건욕');
+  b.run("setChemStepStatusById('화13','시작')");
+  assert.equal(b.run('chemList[3].note'),'전체건욕');
+});
+
+test('shared board copies the existing server once, leaves private device data alone and merges two editors',async()=>{
+  const {boardFixture}=require('./support/shared-board.cjs');
+  const original=app().data('currentState()');
+  original.chemList[1].note='화학동 건욕 · 1차분석중';
+  const board=await boardFixture(original);
+  const privateLocal=app({stored:{}}).data('currentState()');
+  const device=(stored={})=>app({stored,syncFetch:board.fetch,syncLocation:new URL(board.origin)});
+  const a=device({pm_local_state_master:JSON.stringify(privateLocal),pm_cloud_connection_v1:'{"enabled":false}'});
+  const b=device();
+  await Promise.all([a.ready,b.ready]);
+  assert.equal(a.run('pmSync.getStatus().phase'),'ready');assert.equal(b.run('pmSync.getStatus().phase'),'ready');
+  assert.equal(a.run('chemList[1].note'),'화학동 건욕');
+  assert.deepEqual(a.data('currentState()'),b.data('currentState()'));
+  assert.equal(a.storage.get('pm_local_state_master'),JSON.stringify(privateLocal));
+  assert.equal(a.nodes.get('pmSyncFileButton').hidden,true);
+  a.run("completeChemPM('화7')");b.run("setChemStepStatusById('화8','시작')");
+  await Promise.all([a.run('refreshDeviceSync()'),b.run('refreshDeviceSync()')]);
+  await a.run('refreshDeviceSync()');await b.run('refreshDeviceSync()');
+  assert.deepEqual(a.data('currentState()'),b.data('currentState()'));
+  assert.equal(a.run('chemList[0].status'),'완료');assert.equal(a.run('chemList[1].status'),'시작');
+  a.run("openChemWork('화8')");b.run("openChemWork('화8')");
+  a.nodes.get('chemWorkInput').value='촉매 건욕';b.nodes.get('chemWorkInput').value='전체건욕';
+  a.run('saveChemWork()');await a.run('refreshDeviceSync()');
+  b.run('saveChemWork()');await b.run('refreshDeviceSync()');
+  assert.equal(b.run('pmSync.getStatus().phase'),'conflict');
+  await b.run('acceptLatestDeviceSync()');
+  assert.equal(b.run('chemList[1].note'),'촉매 건욕');
+  assert.equal(JSON.parse(b.storage.get('shared:pm_before_cloud_sync_master')).chemList[1].note,'전체건욕');
+  assert.deepEqual(board.records.get(board.personalPath).state,original);
+  const c=device();await c.ready;
+  assert.deepEqual(c.data('currentState()'),a.data('currentState()'));
+  assert.equal((await board.fetch('/api/pm-sync')).status,401);
+});
+
+test('empty shared board starts on first edit and offline changes resume on reconnect',async()=>{
+  const {boardFixture}=require('./support/shared-board.cjs');
+  const board=await boardFixture();
+  let offline=false;
+  const device=(stored={})=>app({stored,syncFetch:(...args)=>{
+    if(offline) throw Error('offline');return board.fetch(...args);
+  },syncLocation:new URL(board.origin)});
+  const a=device();await a.ready;
+  assert.equal(board.records.size,0);
+  a.parse('화8 5시 PM 중 1차분석중');await a.run('refreshDeviceSync()');
+  assert.equal(board.records.get(board.sharedPath).state.chemList[1].status,'시작');
+  offline=true;
+  a.run("completeChemPM('화8')");await a.run('refreshDeviceSync()');
+  assert.equal(a.run('pmSync.getStatus().pending'),true);
+  const b=device(Object.fromEntries(a.storage));await b.ready;
+  offline=false;await b.run('refreshDeviceSync()');
+  assert.equal(b.run('pmSync.getStatus().phase'),'ready');
+  assert.equal(board.records.get(board.sharedPath).state.chemList[1].status,'완료');
+  assert.equal(board.records.get(board.sharedPath).state.chemList[1].note,'');
 });

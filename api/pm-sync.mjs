@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { BlobNotFoundError, BlobPreconditionFailedError, get, head, put } from '@vercel/blob';
 
-const path = 'pm-sync/state-v1.json';
+const personalPath = 'pm-sync/state-v1.json';
+const sharedPath = 'pm-sync/shared-v1.json';
 const cookieName = '__Host-pm-sync';
 const sessionLifetime = 60 * 24 * 60 * 60;
 const linkLifetime = 10 * 60;
@@ -181,30 +182,21 @@ function validRevision(value) {
     /^(?:"[A-Za-z0-9._:-]{1,160}"|[A-Za-z0-9._:-]{1,160})$/.test(value);
 }
 
-async function readSnapshot(blob, config, ifNoneMatch) {
+async function loadSnapshot(blob, config, path, ifNoneMatch) {
   const stored = await blob.get(path, {
     access: 'private', token: config.token, useCache: false, ifNoneMatch,
     abortSignal: AbortSignal.timeout(10000)
   });
-  if (!stored) return result(200, { revision: null, state: null });
-  const revision = stored.blob.etag;
+  if (!stored) return null;
+  const revision = stored.blob.etag || (stored.statusCode === 304 && ifNoneMatch);
   if (!validRevision(revision)) throw new Error('Missing snapshot revision');
-  if (stored.statusCode === 304) {
-    return new Response(null, {
-      status: 304,
-      headers: { 'Cache-Control': 'private, no-store', 'ETag': revision }
-    });
-  }
+  if (stored.statusCode === 304) return { revision, unchanged: true };
   const state = await readJson(stored.stream, maxSnapshotBytes);
   if (!validSnapshot(state)) throw new Error('Invalid saved snapshot');
-  return result(200, { revision, state }, { 'ETag': revision });
+  return { revision, state };
 }
 
-async function writeSnapshot(request, blob, config) {
-  const { revision, state } = await requestJson(request, maxSnapshotBytes);
-  if (!(revision === null || validRevision(revision)) || !validSnapshot(state)) {
-    throw new RequestError(400, 'invalid_record');
-  }
+async function saveSnapshot(blob, config, path, revision, state) {
   const options = {
     access: 'private', token: config.token, contentType: 'application/json',
     addRandomSuffix: false, cacheControlMaxAge: 60, abortSignal: AbortSignal.timeout(10000)
@@ -214,23 +206,63 @@ async function writeSnapshot(request, blob, config) {
       ? { ...options, allowOverwrite: false }
       : { ...options, ifMatch: revision, allowOverwrite: true });
     if (!validRevision(saved.etag)) throw new Error('Missing saved revision');
-    return result(200, { revision: saved.etag }, { 'ETag': saved.etag });
+    return saved.etag;
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError || (revision !== null && error instanceof BlobNotFoundError)) {
-      return result(409, { error: 'revision_conflict' });
+      throw new RequestError(409, 'revision_conflict');
     }
     if (revision === null) {
       // SDK 2.9 exposes create collisions as a generic error. Check whether a
       // simultaneous initializer won, without fetching or returning the record.
       try {
         await blob.head(path, { token: config.token, abortSignal: AbortSignal.timeout(10000) });
-        return result(409, { error: 'revision_conflict' });
       } catch {
         // Preserve the original error if the store cannot confirm a record.
+        throw error;
       }
+      throw new RequestError(409, 'revision_conflict');
     }
     throw error;
   }
+}
+
+// Create the shared board from the server copy only. A concurrent first visit
+// can win the create, but never overwrite the winning copy or the original.
+async function openSharedBoard(blob, config, ifNoneMatch) {
+  const existing = await loadSnapshot(blob, config, sharedPath, ifNoneMatch);
+  if (existing) return existing;
+  const personal = await loadSnapshot(blob, config, personalPath);
+  if (!personal) return null;
+  try {
+    const revision = await saveSnapshot(blob, config, sharedPath, null, personal.state);
+    return { revision, state: personal.state, copied: true };
+  } catch (error) {
+    if (error.status !== 409) throw error;
+    const winner = await loadSnapshot(blob, config, sharedPath);
+    if (!winner) throw error;
+    return winner;
+  }
+}
+
+async function syncBoard(request, blob, config, shared) {
+  if (request.method === 'PUT') {
+    const { revision, state } = await requestJson(request, maxSnapshotBytes);
+    if (!(revision === null || validRevision(revision)) || !validSnapshot(state)) {
+      throw new RequestError(400, 'invalid_record');
+    }
+    if (shared && revision === null && await openSharedBoard(blob, config)) {
+      throw new RequestError(409, 'revision_conflict');
+    }
+    const etag = await saveSnapshot(blob, config, shared ? sharedPath : personalPath, revision, state);
+    return result(200, { revision: etag }, { ETag: etag });
+  }
+  const cached = request.headers.get('if-none-match');
+  const tag = validRevision(cached) ? cached : undefined;
+  const record = shared ? await openSharedBoard(blob, config, tag) : await loadSnapshot(blob, config, personalPath, tag);
+  if (!record) return result(200, { revision: null, state: null });
+  const headers = { 'Cache-Control': 'private, no-store', ETag: record.revision };
+  if (record.unchanged) return new Response(null, { status: 304, headers });
+  return result(200, record, headers);
 }
 
 export function makeHandler({ env = process.env, blob = { get, put, head }, now = Date.now } = {}) {
@@ -247,6 +279,10 @@ export function makeHandler({ env = process.env, blob = { get, put, head }, now 
       return result(403, { error: 'origin_not_allowed' });
     }
     try {
+      if (new URL(request.url).searchParams.get('board') === 'shared') {
+        if (method !== 'GET' && method !== 'PUT') return result(405, { error: 'method_not_allowed' }, { Allow: 'GET, PUT' });
+        return await syncBoard(request, blob, config, true);
+      }
       if (method === 'POST') {
         const { action, accessCode } = await requestJson(request, 2048);
         if (action === 'create-link') {
@@ -264,9 +300,7 @@ export function makeHandler({ env = process.env, blob = { get, put, head }, now 
         return result(200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
       }
       if (!hasSession(request, config, now)) return result(401, { error: 'sign_in_required' });
-      if (method === 'PUT') return await writeSnapshot(request, blob, config);
-      const cached = request.headers.get('if-none-match');
-      return await readSnapshot(blob, config, validRevision(cached) ? cached : undefined);
+      return await syncBoard(request, blob, config, false);
     } catch (error) {
       // Provider error messages can contain operational details. Never return
       // them to the browser or log a request's secret or PM data.
