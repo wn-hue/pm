@@ -182,17 +182,38 @@ function validRevision(value) {
     /^(?:"[A-Za-z0-9._:-]{1,160}"|[A-Za-z0-9._:-]{1,160})$/.test(value);
 }
 
+class StorageReadError extends Error {}
+
 async function loadSnapshot(blob, config, path, ifNoneMatch) {
-  const stored = await blob.get(path, {
-    access: 'private', token: config.token, useCache: false, ifNoneMatch,
-    abortSignal: AbortSignal.timeout(10000)
-  });
+  // Compressed downloads can carry a weak HTTP validator. Request identity
+  // encoding and use only a strong storage revision for conditional updates.
+  const options = {
+    access: 'private', token: config.token, useCache: false,
+    headers: { 'Accept-Encoding': 'identity' }, abortSignal: AbortSignal.timeout(10000)
+  };
+  const stored = await blob.get(path, { ...options, ifNoneMatch })
+    .catch(() => { throw new StorageReadError('download_failed'); });
   if (!stored) return null;
-  const revision = stored.blob.etag || (stored.statusCode === 304 && ifNoneMatch);
-  if (!validRevision(revision)) throw new Error('Missing snapshot revision');
-  if (stored.statusCode === 304) return { revision, unchanged: true };
+  if (stored.statusCode === 304 && ifNoneMatch) return { revision: ifNoneMatch, unchanged: true };
+  let revision = stored.blob.etag;
+  if (!validRevision(revision)) {
+    // Bracket a new download with metadata reads. Using only a later head
+    // could pair an older body with a newer revision and lose an edit.
+    await stored.stream?.cancel().catch(() => {});
+    const metadata = () => blob.head(path, { token: config.token, abortSignal: options.abortSignal })
+      .catch(() => { throw new StorageReadError('metadata_failed'); });
+    revision = (await metadata()).etag;
+    if (!validRevision(revision)) throw new StorageReadError('missing_revision');
+    if (revision === ifNoneMatch) return { revision, unchanged: true };
+    const fresh = await blob.get(path, options);
+    if (!fresh) throw new StorageReadError('record_changed');
+    const state = await readJson(fresh.stream, maxSnapshotBytes);
+    if ((await metadata()).etag !== revision) throw new StorageReadError('record_changed');
+    if (!validSnapshot(state)) throw new StorageReadError('invalid_snapshot');
+    return { revision, state };
+  }
   const state = await readJson(stored.stream, maxSnapshotBytes);
-  if (!validSnapshot(state)) throw new Error('Invalid saved snapshot');
+  if (!validSnapshot(state)) throw new StorageReadError('invalid_snapshot');
   return { revision, state };
 }
 
@@ -307,6 +328,8 @@ export function makeHandler({ env = process.env, blob = { get, put, head }, now 
       if (error instanceof RequestError && method !== 'GET') {
         return result(error.status, { error: error.message });
       }
+      if (error instanceof StorageReadError) return result(503, { error: error.message });
+      if (error instanceof RequestError) return result(503, { error: 'unreadable_record' });
       return result(503, { error: 'storage_unavailable' });
     }
   };

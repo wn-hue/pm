@@ -224,3 +224,23 @@ test('shared board has a fixed public path, keeps personal data independent, and
   assert.deepEqual((await (await a.fetch(endpoint)).json()).state,changed);
   assert.deepEqual(a.records.get(a.personalPath).state,initial);
 });
+
+test('weak response validators use a stable metadata revision and reject concurrent body changes', async () => {
+  const data=state();
+  let changed=false,heads=0;
+  const a=await fixture({blob:{
+    async get(_path,options) {
+      assert.equal(options.headers['Accept-Encoding'],'identity');
+      return {statusCode:200,blob:{etag:'W/"compressed"'},stream:new Response(JSON.stringify(data)).body};
+    },
+    async head() {
+      heads++;
+      return {etag:changed&&heads%2===0?'"new"':'"original"'};
+    }
+  }});
+  const cookie=await a.signIn();
+  const response=await a.request('GET',{cookie});
+  assert.deepEqual(await response.json(),{revision:'"original"',state:data});
+  changed=true;
+  assert.equal((await a.request('GET',{cookie})).status,503);
+});
