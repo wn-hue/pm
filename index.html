@@ -2150,6 +2150,13 @@ function formatTimeKr(hour, min) {
   return `${h}시 ${String(m).padStart(2, '0')}분`;
 }
 
+function ongoingStartDay(start, noticeDate) {
+  // Compare Korean calendar days, even when the notice is for tomorrow.
+  const midnight=new Date(start.getFullYear(),start.getMonth(),start.getDate());
+  const days=(noticeDate-midnight)/86400000;
+  return days===0||days===1?'':`${start.getDate()}일`;
+}
+
 function formatDateTimeKr(d) {
   if (isNaN(d.getTime())) return '-';
   const M = d.getMonth() + 1;
@@ -2777,12 +2784,20 @@ function parseAndApplyKakaoMsg() {
           if ((ongoing || completed) && !dated && !bareTimedWork) date = new Date(now);
           date.setHours(time.hour,time.minute,0,0);
           if (ongoing || completed) {
+            const previousStart=new Date(item.lastDone);
+            // A copied progress row may omit yesterday's date and sub-minute precision.
+            // Only reuse a running cycle when its printed day matches the pasted one.
+            const copiedProgress=ongoing&&isRunning&&row.briefing&&!row.messageTime&&!explicit&&!relativeDay&&
+              text.slice(0,match.index).trim()==='-'&&/PM\s*진행\s*중/i.test(chemStatus.marker?.[0]||'');
+            if(copiedProgress&&ongoingStartDay(previousStart,row.date)===(dayOnly?`${Number(dayOnly[1])}일`:'')) {
+              date=new Date(previousStart);
+              if(date.getHours()!==time.hour||date.getMinutes()!==time.minute) date.setHours(time.hour,time.minute,0,0);
+            }
             // Today's PM briefing can include work that started the previous day.
             const briefingCarryover = row.briefing && !row.messageTime && !explicit && !dayOnly && !relativeDay &&
               formatDateOnly(date)===formatDateOnly(now) && /진행|PM\s*중/i.test(chemStatus.marker?.[0]||'');
             if (date > now && (!dated || briefingCarryover)) date.setDate(date.getDate()-1);
             if (date > now) { missingTimeCount++; continue; }
-            const previousStart=new Date(item.lastDone);
             const sameCycle=ongoing&&isRunning&&formatDateOnly(date)===formatDateOnly(previousStart);
             const afterCompletion=!validDateTime(item.previousCompletion)||date>new Date(item.previousCompletion);
             const reopensCompletion=!item.needsReview&&ongoing&&item.status==='완료'&&date<=previousStart;
@@ -4509,9 +4524,8 @@ function generateShareText() {
 
     if (isRunning) {
       const timeKr = formatTimeKr(t.getHours(),t.getMinutes());
-      // Keep the actual start date when copying a notice for a different day.
-      const startDay=formatDateOnly(t)!==selectedDateStr?`${t.getMonth()+1}월 ${t.getDate()}일 `:'';
-      ongoing.push(`-${c.id} ${startDay}${timeKr} PM 진행중${work==='기본PM'?'':' · '+work}`);
+      const startDay=ongoingStartDay(t,targetDate);
+      ongoing.push(`- ${c.id} ${startDay?startDay+' ':''}${timeKr} PM 진행중${work==='기본PM'?'':' · '+work}`);
     } else {
       const nextDue = getChemDue(c);
       const manualChemNote = getNote(c.id);

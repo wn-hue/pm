@@ -393,7 +393,7 @@ test('parser preserves minute precision and work names, and reverses future ongo
   const lines=a.data('chemList');
   assert.equal(new Date(lines[0].lastDone).getDate(),30);assert.equal(new Date(lines[0].lastDone).getMinutes(),20);
   assert.equal(lines[0].note,'촉매 건욕');assert.equal(lines[1].note,'화학동 건욕');assert.equal(lines[2].note,'촉매cs');assert.equal(lines[3].note,'전체건욕');
-  assert.match(a.nodes.get('shareTextOutput').value,/-화7 9월 30일 13시 20분 PM 진행중 · 촉매 건욕/);assert.equal(a.run('chemList[0].note'),'촉매 건욕');
+  assert.match(a.nodes.get('shareTextOutput').value,/- 화7 13시 20분 PM 진행중 · 촉매 건욕/);assert.equal(a.run('chemList[0].note'),'촉매 건욕');
 });
 
 test('a dated current-day briefing can explicitly correct a conflicting completion, with undo',()=>{
@@ -458,11 +458,11 @@ test('a plain timed chemical work row corrects the active cycle and copied brief
   assert.equal(a.run('chemList[0].status'),'시작');
   assert.equal(a.run('getChemDue(chemList[0]).getHours()'),19);
   assert.equal(a.run('chemList[0].plannedDue'),null);
-  assert.match(a.nodes.get('shareTextOutput').value,/-화7 19시 PM 진행중 · 화학동 건욕/);
-  assert.doesNotMatch(a.nodes.get('shareTextOutput').value,/-화7.*촉매cs/);
+  assert.match(a.nodes.get('shareTextOutput').value,/- 화7 19시 PM 진행중 · 화학동 건욕/);
+  assert.doesNotMatch(a.nodes.get('shareTextOutput').value,/- 화7.*촉매cs/);
   const b=app({stored:Object.fromEntries(a.storage),now});
   assert.equal(b.run('chemList[0].lastDone'),a.run('chemList[0].lastDone'));
-  assert.match(b.nodes.get('shareTextOutput').value,/-화7 19시 PM 진행중 · 화학동 건욕/);
+  assert.match(b.nodes.get('shareTextOutput').value,/- 화7 19시 PM 진행중 · 화학동 건욕/);
 });
 
 test('a plain future work row schedules a waiting line and explicit work wins over legacy PM labels',()=>{
@@ -485,7 +485,7 @@ test('plain active work corrections keep the cycle day and guard future actual, 
   a.run("selectQuickDay('tomorrow')");
   a.parse('화7 19시 화학동 건욕');
   assert.equal(a.run('chemList[0].lastDone'),'2026-11-20T10:00:00.000Z');
-  assert.match(a.nodes.get('shareTextOutput').value,/-화7 11월 20일 19시 PM 진행중 · 화학동 건욕/);
+  assert.match(a.nodes.get('shareTextOutput').value,/- 화7 20일 19시 PM 진행중 · 화학동 건욕/);
   const actual=a.data('chemList[0]');
   for(const row of ['2026년 11월 19일\n화7 19시 촉매 건욕','화7 18시 촉매 건욕 취소','화7 18시 화학동 건욕 탱크 보수 예정']) {
     a.parse(row);assert.deepEqual(a.data('chemList[0]'),actual);
@@ -589,12 +589,12 @@ test('화8 permits exactly 48 hours and prohibits after that boundary',()=>{
 test('legacy chemistry note timestamp is removed while the corrected start time appears once',()=>{
   const a=app({stored:{chem_data_master:JSON.stringify([{id:'화13',lastDone:'2026-09-30T10:00',status:'시작',note:'13시 촉매건욕'}])}});
   assert.equal(a.run("chemList.find(line=>line.id==='화13').note"),'촉매 건욕');
-  const line=a.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('-화13'));
-  assert.equal(line,'-화13 9월 30일 10시 PM 진행중 · 촉매 건욕');
+  const line=a.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('- 화13'));
+  assert.equal(line,'- 화13 10시 PM 진행중 · 촉매 건욕');
   assert.equal(JSON.parse(a.storage.get('chem_data_master'))[3].note,'촉매 건욕');
   a.parse('화13 11:20 진행중');
-  const corrected=a.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('-화13'));
-  assert.equal(corrected,'-화13 9월 30일 11시 20분 PM 진행중 · 촉매 건욕');
+  const corrected=a.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('- 화13'));
+  assert.equal(corrected,'- 화13 11시 20분 PM 진행중 · 촉매 건욕');
   assert.equal(a.run("cleanChemNote('13:00 13시 촉매건욕 PM진행중')"),'촉매 건욕');
 });
 
@@ -603,10 +603,10 @@ test('restored dirty labels and time-only manual corrections cannot reintroduce 
   a.run("openChemTimeEditor('화13')");
   a.run("setChemTimeWheel('chemEditDay',29);setChemTimeWheel('chemEditHour',10);setChemTimeWheel('chemEditMinute',0)");
   a.run('saveChemTimeEditor()');
-  assert.equal(a.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('-화13')),'-화13 9월 30일 10시 PM 진행중 · 촉매 건욕');
+  assert.equal(a.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('- 화13')),'- 화13 10시 PM 진행중 · 촉매 건욕');
   assert.deepEqual(a.data('inlineDesmearFlags'),{});
   const b=app({stored:Object.fromEntries(a.storage)});
-  assert.equal(b.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('-화13')),'-화13 9월 30일 10시 PM 진행중 · 촉매 건욕');
+  assert.equal(b.nodes.get('shareTextOutput').value.split('\n').find(text=>text.startsWith('- 화13')),'- 화13 10시 PM 진행중 · 촉매 건욕');
 });
 
 test('single-save time editor saves half-hour minutes, month rollover and start status without counting PM',()=>{
@@ -640,7 +640,7 @@ test('notice is rendered as plain text and retains pasted work and manual conten
   assert.equal(a.nodes.get('shareTextOutput').innerHTML,'');
   assert.match(a.nodes.get('noticePreview').innerHTML,/&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(a.nodes.get('noticePreview').innerHTML,/<img/);
-  assert.match(a.nodes.get('shareTextOutput').value,/화13 9월 30일 13시 PM 진행중 · 촉매 건욕/);
+  assert.match(a.nodes.get('shareTextOutput').value,/화13 13시 PM 진행중 · 촉매 건욕/);
   assert.equal(a.nodes.get('kakaoPanel').open,true);
   assert.match(a.nodes.get('kakaoParseResult').textContent,/화13 반영/);
 });
@@ -682,8 +682,8 @@ test('a pasted PM correction updates the running start and briefing while earlie
   assert.equal(corrected.status,'시작');
   assert.equal(corrected.note,'촉매 건욕');
   const output=a.nodes.get('shareTextOutput').value;
-  assert.match(output,/-화13 11시 20분 PM 진행중 · 촉매 건욕/);
-  assert.doesNotMatch(output,/-화13.*화학동 건욕/);
+  assert.match(output,/- 화13 11시 20분 PM 진행중 · 촉매 건욕/);
+  assert.doesNotMatch(output,/- 화13.*화학동 건욕/);
   assert.match(a.nodes.get('tab1ChemStatusContainer').innerHTML,/11시 20분/);
 
   for (const date of ['13일','15일']) {
@@ -692,7 +692,7 @@ test('a pasted PM correction updates the running start and briefing while earlie
   }
   const reloaded=app({stored:Object.fromEntries(a.storage),now});
   assert.deepEqual(reloaded.data('chemList[3]'),corrected);
-  assert.match(reloaded.nodes.get('shareTextOutput').value,/-화13 11시 20분 PM 진행중 · 촉매 건욕/);
+  assert.match(reloaded.nodes.get('shareTextOutput').value,/- 화13 11시 20분 PM 진행중 · 촉매 건욕/);
 });
 
 test('a morning PM briefing carries an undated ongoing clock over and preserves an explicit midnight start',()=>{
@@ -708,8 +708,8 @@ test('a morning PM briefing carries an undated ongoing clock over and preserves 
     assert.equal(line.needsReview,false,id);
   }
   const notice=a.nodes.get('shareTextOutput').value;
-  assert.match(notice,/-P1B화1 11월 25일 16시 PM 진행중/);
-  assert.match(notice,/-화7 0시 PM 진행중 · 촉매cs/);
+  assert.match(notice,/- P1B화1 16시 PM 진행중/);
+  assert.match(notice,/- 화7 0시 PM 진행중 · 촉매cs/);
   const cards=a.nodes.get('tab1ChemStatusContainer').innerHTML;
   assert.match(cards,/data-chem-id="P1B화1"[\s\S]*진행 중 · 지연[\s\S]*11월 25일 16시/);
   assert.match(cards,/data-chem-id="화7"[\s\S]*진행 중[\s\S]*11월 26일 0시/);
@@ -745,8 +745,8 @@ test('running PM keeps multiple work details and appends repeated additions only
 
   const note='촉매 건욕 · 화학동 건욕 · 세척수 순환';
   assert.equal(a.run('chemList[3].note'),note);
-  const runningLine=a.nodes.get('shareTextOutput').value.split('\n').find(line=>line.startsWith('-화13'));
-  assert.equal(runningLine,`-화13 11시 45분 PM 진행중 · ${note}`);
+  const runningLine=a.nodes.get('shareTextOutput').value.split('\n').find(line=>line.startsWith('- 화13'));
+  assert.equal(runningLine,`- 화13 11시 45분 PM 진행중 · ${note}`);
   a.parse(runningLine);
   assert.equal(a.run('chemList[3].note'),note);
   assert.equal(a.run('chemList[3].lastDone'),'2026-11-14T02:45:00.000Z');
@@ -757,7 +757,7 @@ test('completed subtask details do not complete a PM marked ongoing',()=>{
   a.parse('화13 12시 PM 진행중 · 세척 완료');
   assert.equal(a.run('chemList[3].status'),'시작');
   assert.equal(a.run('chemList[3].note'),'세척 완료');
-  assert.match(a.nodes.get('shareTextOutput').value,/-화13 12시 PM 진행중 · 세척 완료/);
+  assert.match(a.nodes.get('shareTextOutput').value,/- 화13 12시 PM 진행중 · 세척 완료/);
 });
 
 test('a corrected running PM can still complete from dated backlight production confirmation',()=>{
@@ -783,7 +783,7 @@ test('marked continuation belongs to its chemical PM and durations do not reset 
   assert.equal(a.run('chemList[3].lastDone'),'2026-11-14T02:20:00.000Z');
   assert.equal(a.run('chemList[3].note'),'촉매 건욕 · 12시간 순환');
   assert.equal(a.run('chemList[1].note'),'화학동 건욕');
-  assert.match(a.nodes.get('shareTextOutput').value,/-화13 11시 20분 PM 진행중 · 촉매 건욕 · 12시간 순환 \(인써트 교체\)/);
+  assert.match(a.nodes.get('shareTextOutput').value,/- 화13 11시 20분 PM 진행중 · 촉매 건욕 · 12시간 순환 \(인써트 교체\)/);
 });
 
 test('copying a running PM in the next-day notice preserves its actual start date on repaste',()=>{
@@ -791,10 +791,66 @@ test('copying a running PM in the next-day notice preserves its actual start dat
   a.parse('화13 12시 PM 진행중 · 촉매 건욕');
   a.run("selectQuickDay('tomorrow')");
   const share=a.nodes.get('shareTextOutput').value;
-  assert.match(share,/-화13 11월 14일 12시 PM 진행중 · 촉매 건욕/);
+  assert.match(share,/- 화13 12시 PM 진행중 · 촉매 건욕/);
   a.setNow('2026-11-15T16:00:00+09:00');
-  a.parse(share.replace('14일 12시','14일 11시 30분'));
+  a.parse(share.replace('- 화13 12시','- 화13 11시 30분'));
   assert.equal(a.run('chemList[3].lastDone'),'2026-11-14T02:30:00.000Z');
+});
+
+test('full December notice shortens only the ongoing start in preview and clipboard, then restores the same cycle',async()=>{
+  const a=app({now:'2026-12-13T21:00:00+09:00',stored:{}});
+  const original=`동도금 12월 14일 PM일정
+
+에1.2
+
+디8 기본PM
+디스미어 14 14일 기본PM
+
+화12 정기PM
+화14 9시 30분 기본PM
+
+전9 산탈지.산세.박리 (7시패스)
+전16 산세.박리 (7시패스)
+
+-화8 12월 13일 18시 53분 PM 진행중
+
+이상입니다.`;
+  const input=a.nodes.get('kakaoRawInput');
+  input.value=original;
+  a.run("handleKakaoInput({inputType:'insertFromPaste'})");a.timers.at(-1)();
+  assert.equal(a.run('selectedDateStr'),'2026-12-14');
+  const expected='- 화8 18시 53분 PM 진행중';
+  const start=a.run('chemList[1].lastDone');
+  assert.equal(start,'2026-12-13T09:53:00.000Z');
+  let copied;
+  a.context.navigator.clipboard.writeText=async text=>{copied=text;};
+  await a.run('copyShareText()');
+  assert.equal(copied,a.nodes.get('shareTextOutput').value);
+  assert.ok(a.nodes.get('noticePreview').innerHTML.includes('>'+expected+'</p>'));
+  assert.deepEqual(copied.split('\n').filter(line=>line.includes('PM 진행중')),[expected]);
+  assert.match(copied,/^동도금 12월 14일 PM일정/);
+  assert.match(copied,/^화14 9시 30분 기본PM$/m);
+  assert.match(copied,/^디스미어 14 기본PM$/m);
+  a.setNow('2026-12-14T21:00:00+09:00');
+  a.parse(copied);
+  assert.equal(a.run('chemList[1].lastDone'),start);
+  a.run("selectQuickDay('tomorrow')");
+  await a.run('copyShareText()');
+  assert.match(copied,/^- 화8 13일 18시 53분 PM 진행중$/m);
+  assert.equal(a.run('chemList[1].lastDone'),start);
+});
+
+test('ongoing day labels use calendar dates across New Year and preserve sub-minute start times on repaste',()=>{
+  const a=app({stored:{},now:'2026-12-31T23:59:34.123+09:00'});
+  a.run("setChemStepStatusById('화8','시작')");
+  const start=a.run('chemList[1].lastDone');
+  for(const [date,day] of [['2026-12-31',''],['2027-01-01',''],['2027-01-02','31일 '],['2027-01-03','31일 ']]) {
+    a.run(`selectBriefingDate('${date}')`);
+    const notice=a.nodes.get('shareTextOutput').value;
+    assert.equal(notice.split('\n').find(line=>line.startsWith('- 화8 ')),`- 화8 ${day}23시 59분 PM 진행중`);
+    a.parse(notice);
+    assert.equal(a.run('chemList[1].lastDone'),start);
+  }
 });
 
 test('briefing month-day label preserves full dates through year rollover and date selection',()=>{
@@ -1428,9 +1484,9 @@ test('화7 uses 촉매cs for blank work in the card and notice, while explicit p
   assert.equal(a.run('chemList[0].note'),'');
 
   a.run("setChemStepStatusById('화7','시작')");
-  assert.match(share(),/^-화7 12시 PM 진행중 · 촉매cs$/m);
+  assert.match(share(),/^- 화7 12시 PM 진행중 · 촉매cs$/m);
   a.parse('화7 11시 화학동 건욕 PM 진행중');
-  assert.match(share(),/^-화7 11시 PM 진행중 · 화학동 건욕$/m);
+  assert.match(share(),/^- 화7 11시 PM 진행중 · 화학동 건욕$/m);
   assert.match(summary(),/화학동 건욕/);
   assert.doesNotMatch(summary(),/촉매cs/);
   assert.equal(a.run('chemList[0].note'),'화학동 건욕');
@@ -2223,7 +2279,7 @@ test('P1B chemistry adds the November 2 18:00 plan while preserving legacy recor
   assert.equal(p.needsReview,true);assert.equal(p.plannedDue,'2026-11-02T18:00:00+09:00');
   assert.equal(a.run("chemList[0].lastDone"),'2026-09-25T00:00');
   assert.match(a.nodes.get('shareTextOutput').value,/P1B화1 18시 기본/);
-  assert.doesNotMatch(a.nodes.get('shareTextOutput').value,/-P1B화1.*진행중/);
+  assert.doesNotMatch(a.nodes.get('shareTextOutput').value,/- P1B화1.*진행중/);
   assert.match(a.nodes.get('tab1ChemStatusContainer').innerHTML,/P1B화1[\s\S]*오늘 18:00/);
   assert.match(a.nodes.get('chem_cell_1').innerHTML,/P1B화1[\s\S]*18시/);
   assert.match(a.nodes.get('manualLineSelect').innerHTML,/value="P1B화1"/);
@@ -2297,7 +2353,7 @@ test('P1B and MSF notice aliases update only P1B chemistry, then actual completi
     assert.equal(a.run("chemList.find(n=>n.id==='P1B화1').plannedDue"),'2026-11-02T09:00:00.000Z',alias);
     a.parse(`동도금 11월 2일 PM일정\n${alias} 18시 PM 진행중`);
     assert.equal(a.run("chemList.find(n=>n.id==='P1B화1').status"),'시작',alias);
-    assert.match(a.nodes.get('shareTextOutput').value,/-P1B화1 18시 PM 진행중/);
+    assert.match(a.nodes.get('shareTextOutput').value,/- P1B화1 18시 PM 진행중/);
     a.parse(`동도금 11월 2일 PM일정\n${alias} 19시 PM 완료`);
     assert.equal(a.run("getChemDue(chemList.find(n=>n.id==='P1B화1')).toISOString()"),'2026-11-05T10:00:00.000Z');
     assert.deepEqual(a.data('chemList.slice(0,5)'),before);
@@ -2318,7 +2374,7 @@ test('combined P1B inline aliases update the existing chemical line without coun
     assert.deepEqual(a.data('chemList.slice(0,5)'),chemistry);
     assert.deepEqual(a.data('inlineDesmearFlags'),{});
     assert.equal(a.run("manualNotes.some(note=>note.line==='P1B디1')"),false);
-    assert.match(a.nodes.get('shareTextOutput').value,/-P1B화1 18시 PM 진행중 · 화학동 건욕/);
+    assert.match(a.nodes.get('shareTextOutput').value,/- P1B화1 18시 PM 진행중 · 화학동 건욕/);
     assert.equal(a.run("normalizeScheduleLine('P1B디1')"),'P1B디1');
   }
 });
