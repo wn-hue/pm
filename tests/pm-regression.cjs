@@ -2555,3 +2555,38 @@ test('empty shared board starts on first edit and offline changes resume on reco
   assert.equal(board.records.get(board.sharedPath).state.chemList[1].status,'완료');
   assert.equal(board.records.get(board.sharedPath).state.chemList[1].note,'');
 });
+
+test('a local-only installation can preview and explicitly share its PM history without changing the personal original',async()=>{
+  const {boardFixture}=require('./support/shared-board.cjs');
+  const board=await boardFixture();
+  const original=app().data('currentState()');
+  const a=transferApp({stored:{pm_local_state_master:JSON.stringify(original)},syncFetch:board.fetch,syncLocation:new URL(board.origin)});
+  await a.ready;
+  assert.equal(a.nodes.get('localImportBanner').hidden,false);
+  await a.run('previewDeviceImport()');
+  assert.equal(a.nodes.get('transferApplyButton').textContent,'공용으로 복사');
+  assert.equal(board.records.size,0);
+  a.context.confirm=()=>false;
+  await a.run('applyTransferFile()');
+  assert.equal(board.records.size,0);
+  a.context.confirm=()=>true;
+  await a.run('applyTransferFile()');await a.run('refreshDeviceSync()');
+  assert.deepEqual(board.records.get(board.sharedPath).state,original);
+  assert.equal(a.nodes.get('localImportBanner').hidden,true);
+  assert.deepEqual(JSON.parse(a.storage.get('pm_local_state_master')),original);
+});
+
+test('device import refuses to replace someone else’s change after preview and hides sample-only records',async()=>{
+  const {boardFixture}=require('./support/shared-board.cjs');
+  const board=await boardFixture();
+  const device=original=>transferApp({stored:{pm_local_state_master:JSON.stringify(original)},syncFetch:board.fetch,syncLocation:new URL(board.origin)});
+  const a=device(app().data('currentState()'));
+  const b=device(app({stored:{}}).data('currentState()'));
+  await Promise.all([a.ready,b.ready]);
+  assert.equal(b.nodes.get('localImportBanner').hidden,true);
+  await a.run('previewDeviceImport()');
+  b.parse('화8 5시 PM 중 촉매 건욕');await b.run('refreshDeviceSync()');
+  await a.run('applyTransferFile()');
+  assert.match(a.nodes.get('transferResult').textContent,/공용 기록이 변경/);
+  assert.equal(board.records.get(board.sharedPath).state.chemList[1].status,'시작');
+});

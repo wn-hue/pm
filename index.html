@@ -1029,6 +1029,10 @@
   <!-- [탭 1] 오늘 PM 브리핑 & 공유 -->
   <div id="tab1" class="tab-pane active">
     <div id="pmHomeLayout">
+      <div id="localImportBanner" class="sync-attention" hidden>
+        <span>이 기기에 이전 PM 기록이 있어요.</span>
+        <button type="button" class="btn" onclick="previewDeviceImport()">기록 가져오기</button>
+      </div>
       <div class="brief-toolbar">
       <div id="homeScheduleTools" class="home-schedule-tools"><button class="btn btn-sub btn-sm" onclick="openModal('matrixModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2"/></svg>주간 일정</button><button class="btn btn-sub btn-sm" onclick="openModal('pulseModal')"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-12zM9 15a3 3 0 0 0 3 3"/></svg>액퍼내기</button></div>
         <button id="chemJumpButton" class="btn chem-jump" onclick="openChemManagement()"><span>화학동 현황</span><span id="chemJumpStatus"></span></button>
@@ -1101,15 +1105,16 @@
           <div id="transferActions" class="transfer-rows">
             <button id="transferSaveButton" class="transfer-row" onclick="saveTransferFile()"><span>백업 저장</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-4 4 4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
             <button id="transferLoadButton" class="transfer-row" onclick="document.getElementById('transferFileInput').click()"><span>백업 불러오기</span><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-4-4 4 4 4-4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
+            <button id="deviceImportButton" class="transfer-row" onclick="previewDeviceImport()" hidden><span>이 기기의 이전 PM 기록 가져오기</span><span aria-hidden="true">›</span></button>
             <button id="transferUndoButton" class="transfer-row" onclick="previewPreviousTransfer()" hidden><span>복원 전 기록 확인</span><span aria-hidden="true">↶</span></button>
             <button id="transferDoneAction" class="transfer-row" onclick="openChemManagement()" hidden><span>PM 관리에서 확인</span><span aria-hidden="true">›</span></button>
           </div>
           <input id="transferFileInput" type="file" accept=".json,application/json" aria-label="PM 백업 파일 선택" onchange="readTransferFile(this.files[0]);this.value=''" hidden>
           <div id="transferPreview" class="transfer-preview" hidden>
             <strong id="transferPreviewTitle">복원할 기록</strong>
-            <dl class="transfer-facts"><div><dt>백업 시각</dt><dd id="transferPreviewMeta"></dd></div><div><dt>포함 기록</dt><dd id="transferPreviewCounts"></dd></div></dl>
+            <dl class="transfer-facts"><div><dt id="transferTimeLabel">백업 시각</dt><dd id="transferPreviewMeta"></dd></div><div><dt>포함 기록</dt><dd id="transferPreviewCounts"></dd></div></dl>
             <details id="transferChemDetails"><summary>화학동 시각 확인</summary><ul id="transferChemPreview"></ul></details>
-            <p class="transfer-caption">현재 기록을 이 백업으로 바꿉니다.</p>
+            <p class="transfer-caption" id="transferWarning">현재 기록을 이 백업으로 바꿉니다.</p>
             <button id="transferApplyButton" class="btn transfer-main-action" onclick="applyTransferFile()">이 기록으로 복원</button>
             <button class="transfer-cancel" onclick="cancelTransferPreview()">취소</button>
           </div>
@@ -1748,17 +1753,55 @@ function setTransferBusy(busy) {
   transferBusy=busy;
   for(const id of ['transferSaveButton','transferLoadButton','transferApplyButton','transferUndoButton']) document.getElementById(id).disabled=busy;
 }
-function showTransferPreview(archive,previous=false) {
-  pendingTransfer={archive,previous};
+// The original app kept many installations entirely local. Offer a preview
+// only when the device actually has PM data, and never upload on discovery.
+function hasRecordedPM(state) {
+  return state.chemList.some(line=>{
+    const template=DEFAULT_CHEM.find(row=>row.id===line.id);
+    return !line.needsReview||line.plannedDue!==(template.plannedDue??null)||line.note!==cleanChemNote(template.note);
+  })||state.manualNotes.length>0||state.pulseList.some((line,i)=>line.lastDate!==DEFAULT_PULSE[i].lastDate)||
+    STATE_FIELDS.slice(3).some(key=>Object.keys(state[key]).length>0);
+}
+function previousDeviceState() {
+  if(!sharedBoard) return null;
+  try {
+    const saved=readStored('pm_local_state_master');
+    if(!saved) return null;
+    const state=normalizeSyncedState(saved);
+    return hasRecordedPM(state)?state:null;
+  } catch(error) {return null;}
+}
+async function previewDeviceImport() {
+  if(!sharedBoard||transferBusy) return;
+  const version=++transferReadVersion;
+  pendingTransfer=null;
+  switchTab('tab4',{top:true});
+  document.getElementById('transferTools').open=true;
+  const result=document.getElementById('transferResult');
+  try {
+    const source=previousDeviceState();
+    if(!source) throw Error('이 기기에서 가져올 기록을 찾지 못했어요.');
+    const archive=await createTransferArchive(source);
+    if(version!==transferReadVersion) return;
+    showTransferPreview(archive,false,true);
+    result.textContent='';
+  } catch(error) {if(version===transferReadVersion) result.textContent=error.message;}
+}
+function showTransferPreview(archive,previous=false,device=false) {
+  pendingTransfer={archive,previous,device,baseline:JSON.stringify(currentState())};
+  document.getElementById('transferTimeLabel').textContent=device?'확인 시각':'백업 시각';
+  document.getElementById('transferWarning').textContent=device?
+    '이 기기의 원본은 그대로 둡니다. 공용 기록 전체가 위 내용으로 바뀌고 누구나 보고 수정할 수 있어요.':
+    sharedBoard?'모든 사람의 공용 기록을 이 백업으로 바꿉니다.':'현재 기록을 이 백업으로 바꿉니다.';
   const state=archive.state,savedAt=new Date(archive.createdAt);
-  document.getElementById('transferPreviewTitle').textContent=previous?'복원 전 기록':'복원할 기록';
+  document.getElementById('transferPreviewTitle').textContent=device?'이 기기의 이전 PM 기록':previous?'복원 전 기록':'복원할 기록';
   document.getElementById('transferPreviewMeta').textContent=`${formatDateOnly(savedAt).replace(/-/g,'.')} ${String(savedAt.getHours()).padStart(2,'0')}:${String(savedAt.getMinutes()).padStart(2,'0')}`;
   document.getElementById('transferPreviewCounts').innerHTML=`화학동 ${state.chemList.filter(item=>!item.needsReview).length}/${state.chemList.length} · 일정 ${state.manualNotes.length}건<br>액퍼내기 ${state.pulseList.length}개`;
   document.getElementById('transferChemPreview').innerHTML=state.chemList.map(item=>`<li><strong>${escapeHtml(item.id)}</strong><span>${item.needsReview?'기록 확인 필요':escapeHtml(item.status+' · '+formatDateTimeKr(new Date(item.lastDone)))}</span></li>`).join('');
-  document.getElementById('transferApplyButton').textContent=previous?'복원 전으로 되돌리기':'이 기록으로 복원';
+  document.getElementById('transferApplyButton').textContent=device?'공용으로 복사':previous?'복원 전으로 되돌리기':'이 기록으로 복원';
   document.getElementById('transferPreview').hidden=false;
   document.getElementById('transferActions').hidden=true;
-  document.getElementById('transferChemDetails').open=false;
+  document.getElementById('transferChemDetails').open=device;
   document.getElementById('transferDoneAction').hidden=true;
   openTransferTools();
 }
@@ -1813,10 +1856,17 @@ async function saveTransferFile(snapshot,resultId='transferResult') {
 }
 async function applyTransferFile() {
   if(!pendingTransfer||transferBusy) return;
-  if(sharedBoard&&!confirm('공용 PM 기록 전체를 이 백업으로 바꿀까요? 모든 사람이 변경된 기록을 보게 됩니다.')) return;
+  if(sharedBoard&&!confirm('공용 PM 기록 전체를 선택한 내용으로 바꿀까요? 누구나 보고 수정할 수 있습니다.')) return;
   setTransferBusy(true);
   const result=document.getElementById('transferResult'),pending=pendingTransfer,baseline=JSON.stringify(currentState());
   try {
+    if(sharedBoard) {
+      const status=await refreshDeviceSync();
+      if(status.phase!=='ready') throw Error('동기화 상태를 확인한 뒤 다시 시도해 주세요.');
+      if(pending.baseline!==baseline||JSON.stringify(currentState())!==baseline) throw Error('공용 기록이 변경됐어요. 취소하고 최신 내용을 확인해 주세요.');
+      if(pending.device&&JSON.stringify(previousDeviceState())!==JSON.stringify(pending.archive.state))
+        throw Error('기기 기록이 변경됐어요. 취소하고 다시 가져와 주세요.');
+    }
     // Verify again at commit; never mutate current data just by choosing a file.
     const archive=await parseTransferArchive(JSON.stringify(pending.archive));
     const previous=await createTransferArchive(JSON.parse(baseline));
@@ -1834,7 +1884,7 @@ async function applyTransferFile() {
     document.getElementById('transferDoneAction').hidden=false;
     document.getElementById('transferUndoButton').hidden=false;
     expandedChemIds.clear();document.getElementById('tab1ChemStatusContainer').chemRenderKey='';safeRenderAll();
-    result.textContent='복원했어요. PM 관리에서 기록을 확인하세요.';
+    result.textContent=pending.device?'기록을 가져왔어요. 상단에서 동기화 상태를 확인하세요.':'복원했어요. PM 관리에서 기록을 확인하세요.';
   } catch(error) {result.textContent=error.message||'복원하지 못했습니다. 기존 기록을 유지합니다.';}
   finally {setTransferBusy(false);}
 }
@@ -1882,6 +1932,9 @@ function renderSharedSync({phase,pending,canEdit}) {
   const message=conflict?'같은 기록을 다른 사람이 먼저 수정했어요. 최신 기록을 불러오면 이 기기의 변경은 백업으로 남습니다.':
     failed?(pending?'이 기기에만 저장했어요. 연결되면 다시 저장합니다.':'공용 기록을 불러오지 못했어요. 연결을 확인해 주세요.'):
     '이 주소를 열면 누구나 PM 기록을 보고 수정할 수 있어요. 변경은 자동으로 저장됩니다.';
+  const available=!!previousDeviceState();
+  document.getElementById('deviceImportButton').hidden=!available;
+  document.getElementById('localImportBanner').hidden=!available||phase!=='ready'||hasRecordedPM(currentState());
   const indicator=document.getElementById('boardSyncText');
   const label=labels[phase]||'다시 시도';
   if(indicator.textContent!==label) indicator.textContent=label;
