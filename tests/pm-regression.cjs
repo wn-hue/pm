@@ -1890,6 +1890,117 @@ test('electric 12 moves to alternating Thursdays from October 28 consistently in
   assert.doesNotMatch(a.nodes.get('electro_cell_5').innerHTML,/전기동 12/);
 });
 
+test('전13 changes from Friday to alternate Tuesdays on December 29 across notice, lines, copy and weekly table',async()=>{
+  const a=app({now:'2026-12-24T22:00:00+09:00',stored:{}});
+  const before=a.data('currentState()');
+  assert.deepEqual(a.data("getPMRule(13,'2026-12-29')"),{weekday:2,intervalWeeks:2,anchorDate:'2026-12-29'});
+  let copied;
+  a.context.navigator.clipboard.writeText=async text=>{copied=text;};
+  for(const [date,on] of [['2026-12-22',false],['2026-12-25',true],['2026-12-29',true],['2027-01-01',false],
+    ['2027-01-05',false],['2027-01-08',false],['2027-01-12',true],['2027-01-19',false],['2027-01-26',true],['2027-02-09',true]]) {
+    a.run("selectBriefingDate('"+date+"')");
+    const day=a.run("new Date(selectedDateStr+'T00:00:00').getDay()");
+    assert.equal(a.run("getDayLines(new Date(selectedDateStr+'T00:00:00')).includes('전기동 13')"),on,date);
+    assert.equal(a.nodes.get('electro_cell_'+day).innerHTML.includes('전기동 13 '),on,date);
+    assert.equal(a.nodes.get('noticePreview').innerHTML.includes('전13 산세.박리 (7시패스)'),on,date);
+    await a.run('copyShareText()');
+    assert.equal(copied.split('\n').filter(row=>row==='전13 산세.박리 (7시패스)').length,on?1:0,date);
+    if(day===2) assert.match(copied,/P1B전1 기본PM \(7시패스\)/);
+    if(day===5) assert.match(copied,/전21 산탈지\.산세\.박리/);
+  }
+  assert.deepEqual(a.data('currentState()'),before);
+  assert.deepEqual(a.logs,[]);
+});
+
+test('a numeric two-week PM sentence corrects a weekly rule only after review, keeping other notes and later overrides',()=>{
+  const old={date:'2026-12-29',line:'전기동 13',kind:'pm-rule',weekday:2,intervalWeeks:1,anchorDate:'2026-09-18',text:'PM 매주 화요일로 변경'};
+  const other={date:'2026-12-31',line:'전기동 17',kind:'schedule',text:'필터 교체'};
+  const now='2026-12-24T22:00:00+09:00';
+  const a=app({now,stored:{manual_notes_master:JSON.stringify([old,other])}});
+  assert.equal(a.run("getElectroLines('2027-01-05').some(l=>l.number===13)"),true);
+  a.nodes.get('scheduleRawInput').value='전13 화요일로 PM 변경. 12월 29일이며, 주기는 2주.';
+  a.run('parseScheduleInput()');
+  assert.equal(a.nodes.get('manualDateInput').value,old.date);
+  assert.equal(a.nodes.get('manualLineSelect').value,old.line);
+  assert.equal(a.nodes.get('ruleFields').hidden,false);
+  assert.match(a.nodes.get('ruleSummary').textContent,/전기동 13 · 격주 화요일/);
+  assert.match(a.nodes.get('ruleDates').textContent,/12\/29.*1\/12.*1\/26/);
+  assert.deepEqual(a.data('manualNotes'),[old,other]);
+  a.run('chooseRule(null,1)');assert.match(a.nodes.get('ruleDates').textContent,/12\/29.*1\/5.*1\/12/);
+  a.run('chooseRule(null,2);addManualNote()');
+  const updated={...old,anchorDate:old.date,intervalWeeks:2,text:'PM 격주 화요일로 변경'};
+  assert.deepEqual(a.data('manualNotes'),[other,updated]);
+  const b=app({now:'2027-01-01T12:00:00+09:00',stored:Object.fromEntries(a.storage)});
+  assert.equal(b.run("getElectroLines('2027-01-05').some(l=>l.number===13)"),false);
+  assert.match(b.nodes.get('manualNoteList').children[0].innerHTML,/다음 PM .*1\/12.*1\/26.*2\/9/);
+  b.run("viewManualNoteDate(1)");assert.equal(b.run('selectedDateStr'),'2027-01-12');
+  b.nodes.get('scheduleRawInput').value='전13 2027년 1월 27일부터 매주 수요일로 PM 변경';
+  b.run('parseScheduleInput();addManualNote()');
+  assert.deepEqual(b.data('ruleDates(manualNotes[1])'),['2026-12-29','2027-01-12','2027-01-26']);
+  assert.equal(b.run("getElectroLines('2027-02-02').some(l=>l.number===13)"),false);
+  assert.equal(b.run("getElectroLines('2027-02-03').some(l=>l.number===13)"),true);
+  assert.deepEqual(b.logs,[]);
+});
+
+test('weekday buttons expose all electricity lines, keep the selected rotation on review and reject unsupported cycles',()=>{
+  const a=app({now:'2026-12-24T13:00:00+09:00',stored:{}});
+  for(const raw of ['전13 화요일 PM 매주 2주마다 변경','전13 PM 화요일 3주 간격','전13 PM 화요일 12주마다']) {
+    assert.ok(a.data('parseScheduleSentence('+JSON.stringify(raw)+')').error);
+  }
+  a.run("startNoteTemplate('weekday')");
+  assert.match(a.nodes.get('manualLineSelect').innerHTML,/전기동 13/);
+  a.nodes.get('manualLineSelect').value='전기동 13';a.nodes.get('manualDateInput').value='2026-12-29';
+  a.run("updateManualLineOptions();chooseRule(2,null);chooseRule(null,2)");
+  assert.match(a.nodes.get('ruleDates').textContent,/12\/29.*1\/12.*1\/26/);
+  a.run("closeModal('noteComposerModal');selectBriefingDate('2027-01-05');openNoteComposer()");
+  assert.equal(a.nodes.get('manualDateInput').value,'2026-12-29');
+  a.run('cancelManualEdit()');assert.equal(a.nodes.get('ruleFields').hidden,true);
+  assert.deepEqual(a.data('manualNotes'),[]);
+  a.nodes.get('scheduleRawInput').value='전12 2026년 12월 28일부터 PM 화요일로 변경';
+  a.run('parseScheduleInput();addManualNote()');
+  assert.equal(a.run('manualNotes[0].anchorDate'),'2026-09-18');
+  assert.deepEqual(a.logs,[]);
+});
+
+test('week browsing crosses New Year without silently changing the notice and selects an arbitrary day on request',()=>{
+  const a=app({now:'2026-12-24T10:00:00+09:00'});
+  const before=a.data('currentState()');
+  a.run('moveNoticeWeek(1)');
+  assert.equal(a.run('selectedDateStr'),'2026-12-31');
+  assert.match(a.nodes.get('weekDays').innerHTML,/12월 29일 화요일 공지/);
+  assert.match(a.nodes.get('weekDays').innerHTML,/1월 1일 금요일 공지/);
+  a.run("openModal('matrixModal');moveMatrixWeek(1)");
+  assert.match(a.nodes.get('th_2').innerHTML,/1월 5일 화요일 공지 보기/);
+  assert.doesNotMatch(a.nodes.get('electro_cell_2').innerHTML,/전기동 13/);
+  assert.equal(a.nodes.get('copyBriefingDate').textContent,'12. 31.');
+  a.run("closeModal('matrixModal');openModal('matrixModal')");
+  assert.match(a.nodes.get('th_2').innerHTML,/12월 29일 화요일 공지 보기/);
+  a.run('moveMatrixWeek(1);moveMatrixWeek(1);safeRenderAll()');
+  assert.match(a.nodes.get('electro_cell_2').innerHTML,/전기동 13/);
+  a.run("selectDayFromMatrix('2027-01-12')");
+  assert.equal(a.run('activeModalId'),null);
+  assert.equal(a.nodes.get('copyBriefingDate').textContent,'1. 12.');
+  assert.equal(a.nodes.get('noticeDetails').open,true);
+  assert.match(a.nodes.get('shareTextOutput').value,/1월 12일 PM일정[\s\S]*전13 산세\.박리/);
+  assert.deepEqual(a.data('currentState()'),before);assert.deepEqual(a.logs,[]);
+});
+
+test('chemistry filters include buildup and running delays, with undo available after leaving the filter',()=>{
+  const a=app({now:'2026-12-24T10:00:00+09:00'});
+  a.run("chemList=chemList.map(c=>({...c,status:'완료',needsReview:false,lastDone:new Date().toISOString(),plannedDue:null}));chemList[0].status='시작';chemList[0].lastDone='2026-12-23T19:00:00+09:00';chemList[1].lastDone='2026-12-22T09:59:00+09:00';savePMData()");
+  const rows=()=>[...a.nodes.get('tab1ChemStatusContainer').innerHTML.matchAll(/data-chem-id="([^"]+)"/g)].map(m=>m[1]);
+  const before=a.data('chemList');
+  a.run("setChemFilter('attention')");assert.deepEqual(rows(),['화7','화8']);
+  a.run("setChemFilter('running')");assert.deepEqual(rows(),['화7']);
+  assert.deepEqual(a.data('chemList'),before);
+  a.run("handleChemQuickAction('화7','완료')");
+  assert.deepEqual(rows(),[]);assert.equal(a.nodes.get('chemFilterEmpty').hidden,false);
+  assert.match(a.nodes.get('tab1ChemStatusContainer').innerHTML,/chemUndo-화7/);
+  a.run('undoRecentPMChange()');assert.deepEqual(rows(),['화7']);
+  a.run('openChemManagement()');assert.equal(rows().length,6);
+  assert.deepEqual(a.logs,[]);
+});
+
 test('special-note PM rule previews, persists, edits and deletes with date-scoped recurrence and fixed pass',()=>{
   const a=app({now:'2026-10-28T09:00:00+09:00'});
   a.nodes.get('scheduleRawInput').value='전12 11월 2일부터 PM 매주 화요일로 변경';a.run('parseScheduleInput()');
